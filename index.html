@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>المنظومة المالية الذكية للمستشفى الخاص | الإصدار 3.4</title>
+  <title>المنظومة المالية الذكية للمستشفى الخاص | الإصدار 3.5</title>
 
   <!-- Google Fonts: Cairo -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -111,7 +111,7 @@
           <i class="fa-solid fa-hospital-user"></i>
         </div>
         <h1 class="text-xl font-extrabold">المنظومة المالية الذكية للمستشفى الخاص</h1>
-        <p class="text-xs text-slate-300 mt-1">الإصدار 3.4 المستقر • نظام الإدارة والتحليل المالي (د.ل)</p>
+        <p class="text-xs text-slate-300 mt-1">الإصدار 3.5 (مزامنة سحابية تلقائية) • نظام الإدارة والتحليل المالي (د.ل)</p>
       </div>
 
       <div class="p-6 space-y-4">
@@ -182,7 +182,7 @@
             <div>
               <h1 class="text-base sm:text-lg font-extrabold tracking-tight flex items-center gap-2">
                 <span>المنظومة المالية الذكية</span>
-                <span class="text-[10px] font-extrabold bg-teal-500/25 text-teal-200 px-2 py-0.5 rounded-full border border-teal-400/30">v3.4</span>
+                <span class="text-[10px] font-extrabold bg-teal-500/25 text-teal-200 px-2 py-0.5 rounded-full border border-teal-400/30">v3.5</span>
               </h1>
               <div class="flex items-center gap-2 text-xs text-slate-300 mt-0.5">
                 <span class="inline-flex items-center gap-1 text-teal-200 font-bold"><i class="fa-solid fa-user-check"></i><span id="headerUserName">المدير العام</span></span>
@@ -197,6 +197,9 @@
 
         <!-- Global Toolbar -->
         <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="headerSyncBtn" onclick="onHeaderSyncClick()" title="حالة المزامنة التلقائية مع Google Drive" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-slate-200 text-xs font-bold transition">
+            <i id="headerSyncIcon" class="fa-solid fa-cloud"></i><span id="headerSyncText">مزامنة Drive</span>
+          </button>
           <button type="button" onclick="switchTab('diagnostics')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-500/30 hover:bg-indigo-500/40 border border-indigo-400/30 text-indigo-100 text-xs font-bold transition">
             <i class="fa-solid fa-stethoscope"></i><span>الفحص الآلي</span>
           </button>
@@ -751,23 +754,88 @@
           </div>
         </div>
 
-        <div class="bg-white rounded-2xl p-6 shadow-xs border border-slate-200 space-y-3">
+        <div class="bg-white rounded-2xl p-6 shadow-xs border-2 border-teal-500/30 space-y-3">
           <div class="flex justify-between items-center border-b pb-3">
-            <div><span class="text-[11px] font-bold bg-teal-50 text-teal-700 px-2 py-0.5 rounded-full">سريع بدون Cloud Console</span><h3 class="text-sm font-extrabold text-slate-800 mt-1">الربط عبر Google Apps Script</h3></div>
-            <button type="button" onclick="copyAppsScript()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white text-[11px] font-bold"><i class="fa-solid fa-copy ml-1"></i>نسخ الكود</button>
+            <div>
+              <span class="text-[11px] font-bold bg-teal-50 text-teal-700 px-2 py-0.5 rounded-full">مزامنة تلقائية ثنائية (حفظ + جلب)</span>
+              <h3 class="text-sm font-extrabold text-slate-800 mt-1">الربط التلقائي عبر Google Apps Script</h3>
+            </div>
+            <button type="button" onclick="copyAppsScript()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold"><i class="fa-solid fa-copy ml-1"></i>نسخ الكود</button>
           </div>
-          <pre id="appsScriptBox" dir="ltr" class="bg-slate-900 text-emerald-300 rounded-xl p-3 font-mono text-[11px] overflow-x-auto">function doPost(e) {
-  var d = JSON.parse(e.postData.contents);
-  var f = DriveApp.getFoldersByName("Hospital_Backups");
-  var folder = f.hasNext() ? f.next() : DriveApp.createFolder("Hospital_Backups");
-  var blob = Utilities.newBlob(Utilities.base64Decode(d.base64), d.mimeType, d.fileName);
-  folder.createFile(blob);
-  return ContentService.createTextOutput("ok");
+          <pre id="appsScriptBox" dir="ltr" class="bg-slate-900 text-emerald-300 rounded-xl p-3 font-mono text-[11px] overflow-x-auto max-h-44 overflow-y-auto">// المزامنة التلقائية الثنائية للمنظومة (v3.5)
+var FOLDER_NAME = "Hospital_Backups";
+var DB_FILE_NAME = "hospital_erp_live_db.json";
+var SYNC_KEY = "HOSP2026"; // مفتاح الأمان (طابقه مع المنظومة)
+
+function getBackupFolder_() {
+  var it = DriveApp.getFoldersByName(FOLDER_NAME);
+  return it.hasNext() ? it.next() : DriveApp.createFolder(FOLDER_NAME);
+}
+
+function jsonOut_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function checkKey_(key) {
+  if (!SYNC_KEY) return true;
+  return String(key || "") === String(SYNC_KEY);
+}
+
+function doGet(e) {
+  try {
+    var p = (e && e.parameter) ? e.parameter : {};
+    if (!checkKey_(p.key)) return jsonOut_({ ok: false, error: "INVALID_KEY" });
+    var folder = getBackupFolder_();
+    var files = folder.getFilesByName(DB_FILE_NAME);
+    if (!files.hasNext()) return jsonOut_({ ok: true, empty: true, data: null });
+    var file = files.next();
+    var parsed = JSON.parse(file.getBlob().getDataAsString("UTF-8"));
+    return jsonOut_({ ok: true, empty: false, data: parsed, updatedAt: file.getLastUpdated().toISOString() });
+  } catch (err) {
+    return jsonOut_({ ok: false, error: String(err) });
+  }
+}
+
+function doPost(e) {
+  try {
+    var d = JSON.parse(e.postData.contents);
+    if (!checkKey_(d.key)) return jsonOut_({ ok: false, error: "INVALID_KEY" });
+    var folder = getBackupFolder_();
+    if (d.action === "push" && d.payload) {
+      var text = JSON.stringify(d.payload, null, 2);
+      var files = folder.getFilesByName(DB_FILE_NAME);
+      var file = files.hasNext() ? (files.next().setContent(text)) : folder.createFile(DB_FILE_NAME, text, MimeType.PLAIN_TEXT);
+      return jsonOut_({ ok: true, action: "push", updatedAt: file.getLastUpdated().toISOString() });
+    }
+    var blob = Utilities.newBlob(Utilities.base64Decode(d.base64), d.mimeType, d.fileName);
+    folder.createFile(blob);
+    return jsonOut_({ ok: true, action: "backup", fileName: d.fileName });
+  } catch (err) {
+    return jsonOut_({ ok: false, error: String(err) });
+  }
 }</pre>
-          <input type="url" id="gScriptUrl" placeholder="رابط Web App URL (https://script.google.com/macros/s/.../exec)" oninput="saveDriveCfg()" class="w-full bg-slate-50 border rounded-xl px-3 py-2 font-mono text-xs" />
-          <div class="grid grid-cols-2 gap-2">
-            <button type="button" onclick="uploadViaAppsScript('excel')" class="py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">رفع Excel عبر السكربت</button>
-            <button type="button" onclick="uploadViaAppsScript('json')" class="py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold">رفع JSON عبر السكربت</button>
+          <div class="space-y-2.5">
+            <input type="url" id="gScriptUrl" placeholder="رابط Web App URL (https://script.google.com/macros/s/.../exec)" oninput="saveDriveCfg()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-mono text-xs" />
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 items-center">
+              <input type="text" id="gScriptKey" placeholder="مفتاح الأمان (الافتراضي: HOSP2026)" oninput="saveDriveCfg()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-mono text-xs" />
+              <label class="flex items-center gap-2 bg-teal-50/70 border border-teal-200 rounded-xl px-3 py-2 cursor-pointer text-xs font-extrabold text-teal-900">
+                <input type="checkbox" id="gAutoSyncToggle" onchange="saveDriveCfg()" class="accent-teal-600 w-4 h-4" />
+                <span>تفعيل الحفظ والجلب التلقائي</span>
+              </label>
+            </div>
+          </div>
+          <div id="cloudSyncStatusBar" class="text-[11px] font-bold text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+            <span id="cloudSyncStatusText">الحالة: لم يتم إدخال رابط السكربت بعد</span>
+            <span id="cloudLastSyncTime" class="font-mono text-[10px] text-slate-400"></span>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button type="button" onclick="pullCloudState({ silent: false, force: true })" class="py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold transition"><i class="fa-solid fa-cloud-arrow-down ml-1"></i>جلب البيانات من Drive</button>
+            <button type="button" onclick="pushCloudState(false)" class="py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold transition"><i class="fa-solid fa-cloud-arrow-up ml-1"></i>حفظ ورفع إلى Drive</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+            <button type="button" onclick="uploadViaAppsScript('excel')" class="py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">نسخة Excel مؤرخة</button>
+            <button type="button" onclick="uploadViaAppsScript('json')" class="py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold">نسخة JSON مؤرخة</button>
           </div>
         </div>
       </div>
@@ -834,7 +902,7 @@
 
   <footer class="bg-white border-t border-slate-200 py-4 mt-10 no-print">
     <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-slate-500">
-      <div>المنظومة المالية الذكية للمستشفى الخاص • الإصدار 3.4 المستقر</div>
+      <div>المنظومة المالية الذكية للمستشفى الخاص • الإصدار 3.5 (مزامنة سحابية تلقائية)</div>
       <div>تعمل محلياً وبأمان كامل بالدينار الليبي (د.ل) مع دعم Excel و Google Drive</div>
     </div>
   </footer>
@@ -1034,7 +1102,10 @@
     let usersList = [];
     let auditLogs = [];
     let summaryConfig = JSON.parse(JSON.stringify(DEFAULT_SUMMARY_CONFIG));
-    let driveCfg = { clientId: '', folderId: '', scriptUrl: '' };
+    let driveCfg = { clientId: '', folderId: '', scriptUrl: '', scriptKey: 'HOSP2026', autoSync: true, lastModified: '', lastSyncAt: '' };
+    let cloudSyncTimer = null;
+    let isCloudSyncing = false;
+    let pendingCloudPush = false;
     let currentUser = null;
     let googleAccessToken = null;
 
@@ -1095,7 +1166,7 @@
           usersList = Array.isArray(parsed.usersList) ? parsed.usersList : [createDefaultAdminUser()];
           auditLogs = Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [];
           summaryConfig = parsed.summaryConfig || JSON.parse(JSON.stringify(DEFAULT_SUMMARY_CONFIG));
-          driveCfg = parsed.driveCfg || { clientId: '', folderId: '', scriptUrl: '' };
+          driveCfg = Object.assign({ clientId: '', folderId: '', scriptUrl: '', scriptKey: 'HOSP2026', autoSync: true, lastModified: '', lastSyncAt: '' }, parsed.driveCfg || {});
         } else {
           categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
           financialData = JSON.parse(JSON.stringify(DEFAULT_FINANCIAL_DATA));
@@ -1113,15 +1184,23 @@
       editingMonth = months[months.length - 1] || 'Nov-2026';
     }
 
-    function saveState() {
+    function saveState(opts = {}) {
+      const markModified = opts.markModified !== false;
+      const skipPush = opts.skipPush === true;
+      if (markModified) {
+        driveCfg.lastModified = new Date().toISOString();
+      }
       try {
         safeStorage.setItem(STORAGE_KEY, JSON.stringify({
           categories, financialData, usersList, auditLogs, summaryConfig, driveCfg
         }));
       } catch (e) {}
+      if (!skipPush && markModified && driveCfg.autoSync && driveCfg.scriptUrl) {
+        scheduleAutoPush();
+      }
     }
 
-    function logAudit(action, details) {
+    function logAudit(action, details, skipCloud = false) {
       const now = new Date();
       const time = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
       auditLogs.unshift({
@@ -1132,7 +1211,7 @@
         details
       });
       if (auditLogs.length > 200) auditLogs.length = 200;
-      saveState();
+      saveState({ skipPush: skipCloud, markModified: !skipCloud });
     }
 
     // =========================================================================
@@ -1231,9 +1310,14 @@
       } catch (e) {}
 
       // 4. Log audit & render all views inside try/catch so errors never block entry
-      try { logAudit('تسجيل دخول', `دخول المستخدم (${user.name})`); } catch (e) {}
+      try { logAudit('تسجيل دخول', `دخول المستخدم (${user.name})`, true); } catch (e) {}
       try { refreshAllViews(); } catch (e) { console.error('Render warning:', e); }
       showToast(`مرحباً بك، ${user.name}`, 'success');
+      if (driveCfg.autoSync && driveCfg.scriptUrl) {
+        pullCloudState({ silent: false, force: false, pushIfEmpty: true });
+      } else {
+        updateCloudSyncUI('idle');
+      }
     }
 
     function attemptLogin() {
@@ -1296,7 +1380,7 @@
 
     function lockSystem() {
       if (currentUser) {
-        try { logAudit('تسجيل خروج', `قفل النظام بواسطة (${currentUser.name})`); } catch (e) {}
+        try { logAudit('تسجيل خروج', `قفل النظام بواسطة (${currentUser.name})`, true); } catch (e) {}
       }
       currentUser = null;
       populateLoginUsers();
@@ -2430,10 +2514,244 @@
     }
 
     function saveDriveCfg() {
-      driveCfg.clientId = document.getElementById('gClientId').value.trim();
-      driveCfg.folderId = document.getElementById('gFolderId').value.trim();
-      driveCfg.scriptUrl = document.getElementById('gScriptUrl').value.trim();
-      saveState();
+      driveCfg.clientId = document.getElementById('gClientId')?.value.trim() || '';
+      driveCfg.folderId = document.getElementById('gFolderId')?.value.trim() || '';
+      driveCfg.scriptUrl = document.getElementById('gScriptUrl')?.value.trim() || '';
+      driveCfg.scriptKey = document.getElementById('gScriptKey')?.value.trim() || '';
+      const autoEl = document.getElementById('gAutoSyncToggle');
+      if (autoEl) driveCfg.autoSync = autoEl.checked;
+      saveState({ skipPush: true, markModified: false });
+      updateCloudSyncUI(driveCfg.scriptUrl ? 'idle' : 'unconfigured');
+    }
+
+    function updateCloudSyncUI(status, customMsg = '') {
+      const btn = document.getElementById('headerSyncBtn');
+      const icon = document.getElementById('headerSyncIcon');
+      const txt = document.getElementById('headerSyncText');
+      const barTxt = document.getElementById('cloudSyncStatusText');
+      const timeEl = document.getElementById('cloudLastSyncTime');
+
+      if (timeEl) {
+        timeEl.textContent = driveCfg.lastSyncAt ? `آخر مزامنة: ${driveCfg.lastSyncAt}` : '';
+      }
+
+      if (!driveCfg.scriptUrl) {
+        if (btn) btn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-slate-200 text-xs font-bold transition';
+        if (icon) icon.className = 'fa-solid fa-cloud';
+        if (txt) txt.textContent = 'مزامنة Drive';
+        if (barTxt) barTxt.textContent = 'الحالة: أدخل رابط Web App URL لتفعيل المزامنة التلقائية';
+        return;
+      }
+
+      const map = {
+        syncing: {
+          btn: 'bg-sky-500/30 border-sky-400/40 text-sky-100',
+          icon: 'fa-solid fa-rotate fa-spin',
+          txt: 'جاري المزامنة...',
+          bar: customMsg || 'الحالة: جاري الاتصال بـ Google Drive...'
+        },
+        synced: {
+          btn: 'bg-emerald-500/25 hover:bg-emerald-500/35 border-emerald-400/40 text-emerald-100',
+          icon: 'fa-solid fa-cloud-check fa-circle-check',
+          txt: 'متزامن ✓',
+          bar: customMsg || 'الحالة: البيانات متزامنة مع Google Drive'
+        },
+        pending: {
+          btn: 'bg-amber-500/25 hover:bg-amber-500/35 border-amber-400/40 text-amber-100',
+          icon: 'fa-solid fa-clock',
+          txt: 'بانتظار الرفع...',
+          bar: customMsg || 'الحالة: تم الحفظ محلياً وسيُرفع تلقائياً عند توفر الإنترنت'
+        },
+        error: {
+          btn: 'bg-rose-500/30 hover:bg-rose-500/40 border-rose-400/40 text-rose-100',
+          icon: 'fa-solid fa-triangle-exclamation',
+          txt: 'تعذرت المزامنة',
+          bar: customMsg || 'الحالة: تعذر الاتصال بـ Google Drive — تحقق من الرابط ومفتاح الأمان'
+        },
+        idle: {
+          btn: 'bg-teal-500/25 hover:bg-teal-500/35 border-teal-400/40 text-teal-100',
+          icon: 'fa-solid fa-cloud',
+          txt: driveCfg.autoSync ? 'مزامنة تلقائية' : 'مزامنة يدوية',
+          bar: customMsg || (driveCfg.autoSync ? 'الحالة: المزامنة التلقائية مفعّلة وجاهزة' : 'الحالة: جاهز للمزامنة اليدوية')
+        }
+      };
+      const cfg = map[status] || map.idle;
+      if (btn) btn.className = `inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition ${cfg.btn}`;
+      if (icon) icon.className = cfg.icon;
+      if (txt) txt.textContent = cfg.txt;
+      if (barTxt) barTxt.textContent = cfg.bar;
+    }
+
+    function onHeaderSyncClick() {
+      if (!driveCfg.scriptUrl) {
+        switchTab('sync');
+        showToast('أدخل رابط Google Apps Script في تبويب المزامنة أولاً', 'info');
+        return;
+      }
+      if (pendingCloudPush) {
+        pushCloudState(false);
+      } else {
+        pullCloudState({ silent: false, force: false, pushIfEmpty: true });
+      }
+    }
+
+    function scheduleAutoPush() {
+      pendingCloudPush = true;
+      if (!navigator.onLine) {
+        updateCloudSyncUI('pending');
+        return;
+      }
+      if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
+      updateCloudSyncUI('pending', 'الحالة: جاري تجهيز الحفظ السحابي...');
+      cloudSyncTimer = setTimeout(() => {
+        pushCloudState(true);
+      }, 1500);
+    }
+
+    function formatNowTime() {
+      const d = new Date();
+      return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`;
+    }
+
+    async function pushCloudState(silent = false) {
+      if (!driveCfg.scriptUrl) {
+        if (!silent) showToast('أدخل رابط Web App URL أولاً', 'error');
+        return false;
+      }
+      if (!navigator.onLine) {
+        pendingCloudPush = true;
+        updateCloudSyncUI('pending');
+        if (!silent) showToast('لا يوجد اتصال بالإنترنت — تم الحفظ محلياً وسيتم الرفع تلقائياً عند عودة الاتصال', 'info');
+        return false;
+      }
+      if (isCloudSyncing) return false;
+      isCloudSyncing = true;
+      updateCloudSyncUI('syncing', 'الحالة: جاري رفع وحفظ قاعدة البيانات إلى Drive...');
+      try {
+        const nowIso = driveCfg.lastModified || new Date().toISOString();
+        driveCfg.lastModified = nowIso;
+        const payload = {
+          categories,
+          financialData,
+          usersList,
+          auditLogs,
+          summaryConfig,
+          lastModified: nowIso,
+          lastModifiedBy: currentUser ? currentUser.name : 'النظام'
+        };
+        const res = await fetch(driveCfg.scriptUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'push',
+            key: driveCfg.scriptKey || '',
+            payload
+          })
+        });
+        const data = await res.json();
+        if (!data || !data.ok) {
+          if (data && data.error === 'INVALID_KEY') {
+            updateCloudSyncUI('error', 'خطأ: مفتاح الأمان السري غير مطابق لكود Apps Script');
+            showToast('مفتاح الأمان السري غير مطابق لكود Apps Script', 'error');
+          } else {
+            throw new Error(data?.error || 'Push failed');
+          }
+          return false;
+        }
+        pendingCloudPush = false;
+        driveCfg.lastSyncAt = formatNowTime();
+        saveState({ skipPush: true, markModified: false });
+        updateCloudSyncUI('synced');
+        if (!silent) showToast('تم حفظ ومزامنة قاعدة البيانات على Google Drive بنجاح', 'success');
+        return true;
+      } catch (e) {
+        pendingCloudPush = true;
+        updateCloudSyncUI('error', 'تعذر الرفع إلى Drive — تأكد من نشر السكربت بصلاحية Anyone');
+        if (!silent) showToast('تعذر الرفع إلى Google Drive — تحقق من الرابط وصلاحيات النشر', 'error');
+        return false;
+      } finally {
+        isCloudSyncing = false;
+      }
+    }
+
+    async function pullCloudState(opts = {}) {
+      const silent = opts.silent === true;
+      const force = opts.force === true;
+      const pushIfEmpty = opts.pushIfEmpty === true;
+      if (!driveCfg.scriptUrl) {
+        if (!silent) showToast('أدخل رابط Web App URL أولاً', 'error');
+        return false;
+      }
+      if (!navigator.onLine) {
+        updateCloudSyncUI(pendingCloudPush ? 'pending' : 'idle', 'الحالة: تعمل الآن دون إنترنت (بيانات محلية)');
+        if (!silent) showToast('لا يوجد اتصال بالإنترنت حالياً', 'info');
+        return false;
+      }
+      if (isCloudSyncing) return false;
+      isCloudSyncing = true;
+      updateCloudSyncUI('syncing', 'الحالة: جاري جلب أحدث البيانات من Google Drive...');
+      try {
+        const sep = driveCfg.scriptUrl.includes('?') ? '&' : '?';
+        const url = `${driveCfg.scriptUrl}${sep}action=pull&key=${encodeURIComponent(driveCfg.scriptKey || '')}&t=${Date.now()}`;
+        const res = await fetch(url, { method: 'GET' });
+        const data = await res.json();
+        if (!data || !data.ok) {
+          if (data && data.error === 'INVALID_KEY') {
+            updateCloudSyncUI('error', 'خطأ: مفتاح الأمان السري غير مطابق لكود Apps Script');
+            if (!silent) showToast('مفتاح الأمان السري غير مطابق لكود Apps Script', 'error');
+          } else {
+            throw new Error(data?.error || 'Pull failed');
+          }
+          return false;
+        }
+        if (data.empty || !data.data) {
+          isCloudSyncing = false;
+          if (pushIfEmpty) {
+            return await pushCloudState(silent);
+          }
+          updateCloudSyncUI('idle', 'الحالة: لا توجد قاعدة بيانات على Drive بعد — اضغط «حفظ ورفع إلى Drive»');
+          if (!silent) showToast('لا توجد بيانات محفوظة على Drive بعد — اضغط «حفظ ورفع إلى Drive» لإنشائها', 'info');
+          return true;
+        }
+
+        const remote = data.data;
+        const remoteTs = Date.parse(remote.lastModified || data.updatedAt || '') || 0;
+        const localTs = Date.parse(driveCfg.lastModified || '') || 0;
+
+        if (force || !localTs || remoteTs > localTs) {
+          if (Array.isArray(remote.categories) && remote.categories.length) categories = remote.categories;
+          if (remote.financialData && Object.keys(remote.financialData).length) financialData = remote.financialData;
+          if (Array.isArray(remote.usersList) && remote.usersList.length) {
+            usersList = remote.usersList;
+            ensureValidUsers();
+          }
+          if (Array.isArray(remote.auditLogs)) auditLogs = remote.auditLogs;
+          if (remote.summaryConfig) summaryConfig = remote.summaryConfig;
+          driveCfg.lastModified = remote.lastModified || data.updatedAt || new Date().toISOString();
+          driveCfg.lastSyncAt = formatNowTime();
+          pendingCloudPush = false;
+          saveState({ skipPush: true, markModified: false });
+          populateLoginUsers();
+          if (currentUser) refreshAllViews();
+          updateCloudSyncUI('synced', `الحالة: تم الجلب من Drive (آخر تعديل بواسطة: ${remote.lastModifiedBy || 'جهاز آخر'})`);
+          if (!silent) showToast('تم جلب أحدث البيانات من Google Drive بنجاح', 'success');
+        } else if (localTs > remoteTs && driveCfg.autoSync && !force) {
+          isCloudSyncing = false;
+          return await pushCloudState(silent);
+        } else {
+          driveCfg.lastSyncAt = formatNowTime();
+          saveState({ skipPush: true, markModified: false });
+          updateCloudSyncUI('synced', 'الحالة: بياناتك محدثة ومطابقة لنسخة Google Drive');
+          if (!silent) showToast('بياناتك محدثة بالفعل ومطابقة لـ Google Drive', 'info');
+        }
+        return true;
+      } catch (e) {
+        updateCloudSyncUI('error', 'تعذر الجلب من Drive — تحقق من الرابط أو أعد نشر السكربت');
+        if (!silent) showToast('تعذر الاتصال بـ Google Drive — تحقق من رابط Apps Script وصلاحية Anyone', 'error');
+        return false;
+      } finally {
+        isCloudSyncing = false;
+      }
     }
 
     function connectGoogleOAuth() {
@@ -2500,7 +2818,7 @@
       }
       try {
         showToast('جاري الإرسال عبر Apps Script...', 'info');
-        await fetch(driveCfg.scriptUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ base64, fileName, mimeType }) });
+        await fetch(driveCfg.scriptUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'backup', key: driveCfg.scriptKey || '', base64, fileName, mimeType }) });
         logAudit('رفع عبر Apps Script', `إرسال (${fileName})`);
         showToast(`تم إرسال (${fileName}) بنجاح`, 'success');
       } catch (e) { showToast('فشل الاتصال بالسكربت', 'error'); }
@@ -2640,9 +2958,14 @@
       const cid = document.getElementById('gClientId');
       const fid = document.getElementById('gFolderId');
       const surl = document.getElementById('gScriptUrl');
+      const skey = document.getElementById('gScriptKey');
+      const sauto = document.getElementById('gAutoSyncToggle');
       if (cid) cid.value = driveCfg.clientId || '';
       if (fid) fid.value = driveCfg.folderId || '';
       if (surl) surl.value = driveCfg.scriptUrl || '';
+      if (skey) skey.value = driveCfg.scriptKey !== undefined ? driveCfg.scriptKey : 'HOSP2026';
+      if (sauto) sauto.checked = driveCfg.autoSync !== false;
+      updateCloudSyncUI(pendingCloudPush ? 'pending' : (driveCfg.lastSyncAt ? 'synced' : 'idle'));
 
       renderDashboard();
       renderPnL();
@@ -2654,9 +2977,18 @@
       renderAuditLog();
     }
 
+    window.addEventListener('online', () => {
+      if (pendingCloudPush && driveCfg.scriptUrl && driveCfg.autoSync) {
+        pushCloudState(false);
+      }
+    });
+
     window.addEventListener('DOMContentLoaded', () => {
       loadState();
       populateLoginUsers();
+      if (driveCfg.autoSync && driveCfg.scriptUrl && navigator.onLine) {
+        pullCloudState({ silent: true, force: false });
+      }
       const pinInp = document.getElementById('loginPinInput');
       if (pinInp) {
         pinInp.addEventListener('keydown', (ev) => {

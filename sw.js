@@ -1,5 +1,5 @@
-/* Service Worker — المنظومة المالية الذكية للمستشفى الخاص (v3.4) */
-const CACHE_NAME = 'hospital-fin-pwa-v3.4';
+/* Service Worker — المنظومة المالية الذكية للمستشفى الخاص (v3.5) */
+const CACHE_NAME = 'hospital-fin-pwa-v3.5';
 const CORE_ASSETS = [
   './',
   './index.html',
