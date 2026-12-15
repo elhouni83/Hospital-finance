@@ -1,0 +1,2717 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>المنظومة المالية الذكية للمستشفى الخاص | الإصدار 3.4</title>
+
+  <!-- Google Fonts: Cairo -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- SheetJS (xlsx) CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- Google Identity Services (OAuth 2.0) -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <!-- Font Awesome CDN -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    if (typeof tailwind !== 'undefined') {
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: { sans: ['Cairo', 'sans-serif'] },
+            colors: {
+              med: { dark: '#0b2545', navy: '#13315c', teal: '#0d9488', slate: '#f1f5f9' }
+            }
+          }
+        }
+      };
+    }
+  </script>
+
+  <style>
+    body { font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif; background-color: #f1f5f9; color: #1e293b; }
+    .num-tabular { font-variant-numeric: tabular-nums; }
+    .nav-tab { transition: all 0.2s ease; }
+    .nav-tab.active { background-color: #0d9488; color: #ffffff; box-shadow: 0 4px 12px rgba(13, 148, 136, 0.35); }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #e2e8f0; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; color: #000000 !important; }
+      .print-card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; break-inside: avoid; }
+    }
+  </style>
+  <!-- PWA Manifest & Icons -->
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="مالية المستشفى">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-5 left-5 z-[95] flex flex-col gap-2 max-w-sm w-full pointer-events-none no-print"></div>
+
+  <!-- Custom Confirm Modal (No window.confirm) -->
+  <div id="confirmModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[90] hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
+      <div class="flex items-center gap-3 text-amber-600 mb-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center text-lg"><i class="fa-solid fa-triangle-exclamation"></i></div>
+        <h3 id="confirmTitle" class="text-lg font-bold text-slate-800">تأكيد الإجراء</h3>
+      </div>
+      <p id="confirmMessage" class="text-slate-600 text-sm leading-relaxed mb-6"></p>
+      <div class="flex justify-end gap-3">
+        <button id="confirmCancelBtn" type="button" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition">إلغاء</button>
+        <button id="confirmOkBtn" type="button" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm transition shadow-sm">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Input Modal (No window.prompt) -->
+  <div id="inputModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[90] hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
+      <div class="flex items-center gap-3 text-teal-600 mb-3">
+        <div class="w-10 h-10 rounded-xl bg-teal-100 flex items-center justify-center text-lg"><i class="fa-solid fa-key"></i></div>
+        <h3 id="inputModalTitle" class="text-lg font-bold text-slate-800">تحديث البيانات</h3>
+      </div>
+      <p id="inputModalMessage" class="text-slate-600 text-sm mb-3"></p>
+      <input type="text" id="inputModalField" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-bold text-slate-800 outline-none focus:ring-2 focus:ring-teal-500 mb-5" />
+      <div class="flex justify-end gap-3">
+        <button id="inputModalCancelBtn" type="button" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition">إلغاء</button>
+        <button id="inputModalOkBtn" type="button" class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm transition shadow-sm">حفظ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- BULLETPROOF LOGIN OVERLAY (NO <form> RELOAD, ZERO EXTERNAL DEPENDENCY)-->
+  <!-- ===================================================================== -->
+  <div id="loginOverlay" class="fixed inset-0 bg-gradient-to-br from-[#0b2545] via-[#13315c] to-[#0f172a] z-[80] flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200/80 my-auto">
+      <div class="bg-gradient-to-l from-[#0b2545] to-[#134e4a] p-6 text-white text-center">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-3xl text-teal-300 shadow-inner mb-3">
+          <i class="fa-solid fa-hospital-user"></i>
+        </div>
+        <h1 class="text-xl font-extrabold">المنظومة المالية الذكية للمستشفى الخاص</h1>
+        <p class="text-xs text-slate-300 mt-1">الإصدار 3.4 المستقر • نظام الإدارة والتحليل المالي (د.ل)</p>
+      </div>
+
+      <div class="p-6 space-y-4">
+        <div>
+          <label for="loginUserSelect" class="block text-xs font-extrabold text-slate-700 mb-1.5">
+            <i class="fa-solid fa-user-shield text-teal-600 ml-1"></i> اختيار الحساب النشط
+          </label>
+          <select id="loginUserSelect" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-bold text-slate-800 focus:ring-2 focus:ring-teal-500 outline-none">
+            <option value="u_admin">المدير العام (مدير نظام)</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="loginPinInput" class="block text-xs font-extrabold text-slate-700 mb-1.5">
+            <i class="fa-solid fa-key text-teal-600 ml-1"></i> الرقم السري (PIN)
+          </label>
+          <div class="relative">
+            <input type="password" id="loginPinInput" inputmode="numeric" autocomplete="off" placeholder="أدخل الرقم السري (الافتراضي: 1234)"
+              class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 pl-11 text-center tracking-widest text-lg font-extrabold text-slate-900 focus:ring-2 focus:ring-teal-500 outline-none" />
+            <button type="button" onclick="togglePinVisibility()" title="إظهار / إخفاء الرقم السري"
+              class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-teal-600 transition p-1">
+              <i id="pinEyeIcon" class="fa-solid fa-eye"></i>
+            </button>
+          </div>
+          <p id="loginErrorMsg" class="hidden text-xs font-bold text-rose-600 mt-2 text-center bg-rose-50 border border-rose-200 rounded-xl py-2 px-3">
+            <i class="fa-solid fa-circle-xmark ml-1"></i> <span id="loginErrorText">الرقم السري غير صحيح أو الحساب موقوف.</span>
+          </p>
+          <p id="loginInfoMsg" class="hidden text-xs font-bold text-emerald-700 mt-2 text-center bg-emerald-50 border border-emerald-200 rounded-xl py-2 px-3">
+            <i class="fa-solid fa-circle-check ml-1"></i> <span id="loginInfoText"></span>
+          </p>
+        </div>
+
+        <!-- Primary Login Button -->
+        <button type="button" onclick="attemptLogin()" class="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-sm shadow-lg shadow-teal-600/25 transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-right-to-bracket"></i>
+          <span>تسجيل الدخول</span>
+        </button>
+
+        <!-- One-Click Quick Admin Login -->
+        <button type="button" onclick="quickAdminLoginNow()" class="w-full py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 font-extrabold text-xs transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-bolt text-sky-600"></i>
+          <span>دخول سريع (المدير العام - 1234)</span>
+        </button>
+
+        <!-- Emergency Reset Auth -->
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+          <span>تواجه مشكلة في الدخول؟</span>
+          <button type="button" onclick="emergencyResetAdminAuth()" class="text-rose-600 hover:text-rose-700 font-extrabold underline underline-offset-2">
+            إعادة ضبط بيانات الدخول الافتراضية
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TOP HEADER & 7 NAVIGATION TABS                                        -->
+  <!-- ===================================================================== -->
+  <header class="bg-gradient-to-l from-[#0b2545] via-[#13315c] to-[#134e4a] text-white shadow-lg sticky top-0 z-40 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between py-3 gap-3">
+        <!-- Brand & Active User -->
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-teal-500/20 border border-teal-400/40 flex items-center justify-center text-teal-300 text-xl shadow-inner">
+              <i class="fa-solid fa-hospital-user"></i>
+            </div>
+            <div>
+              <h1 class="text-base sm:text-lg font-extrabold tracking-tight flex items-center gap-2">
+                <span>المنظومة المالية الذكية</span>
+                <span class="text-[10px] font-extrabold bg-teal-500/25 text-teal-200 px-2 py-0.5 rounded-full border border-teal-400/30">v3.4</span>
+              </h1>
+              <div class="flex items-center gap-2 text-xs text-slate-300 mt-0.5">
+                <span class="inline-flex items-center gap-1 text-teal-200 font-bold"><i class="fa-solid fa-user-check"></i><span id="headerUserName">المدير العام</span></span>
+                <span class="px-2 py-0.5 rounded bg-white/10 text-[10px] font-bold" id="headerUserRoleBadge">مدير نظام</span>
+              </div>
+            </div>
+          </div>
+          <button type="button" onclick="lockSystem()" class="lg:hidden px-3 py-2 rounded-xl bg-amber-500/20 border border-amber-400/30 text-amber-200 text-xs font-bold">
+            <i class="fa-solid fa-lock"></i> خروج
+          </button>
+        </div>
+
+        <!-- Global Toolbar -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="switchTab('diagnostics')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-500/30 hover:bg-indigo-500/40 border border-indigo-400/30 text-indigo-100 text-xs font-bold transition">
+            <i class="fa-solid fa-stethoscope"></i><span>الفحص الآلي</span>
+          </button>
+          <button type="button" onclick="exportToExcel()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow transition">
+            <i class="fa-solid fa-file-excel"></i><span>تصدير Excel</span>
+          </button>
+          <button type="button" onclick="lockSystem()" class="hidden lg:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-amber-200 text-xs font-bold transition">
+            <i class="fa-solid fa-lock"></i><span>قفل / خروج</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 7 Navigation Tabs -->
+      <nav class="flex items-center gap-1.5 overflow-x-auto pb-3 pt-1">
+        <button type="button" onclick="switchTab('dashboard')" id="tab-dashboard" class="nav-tab active whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 text-slate-200 hover:bg-white/10">
+          <i class="fa-solid fa-chart-pie"></i><span>الملخص التنفيذي</span>
+        </button>
+        <button type="button" onclick="switchTab('pnl')" id="tab-pnl" class="nav-tab whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 text-slate-200 hover:bg-white/10">
+          <i class="fa-solid fa-scale-balanced"></i><span>قائمة الدخل حسب المجموعة</span>
+        </button>
+        <button type="button" onclick="switchTab('compare')" id="tab-compare" class="nav-tab whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 text-slate-200 hover:bg-white/10">
+          <i class="fa-solid fa-code-compare"></i><span>مقارنة الأرباع والفترات</span>
+        </button>
+        <button type="button" onclick="switchTab('entry')" id="tab-entry" class="nav-tab whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 text-slate-200 hover:bg-white/10">
+          <i class="fa-solid fa-pen-to-square"></i><span>إدخال البيانات والأكواد</span>
+        </button>
+        <button type="button" onclick="switchTab('diagnostics')" id="tab-diagnostics" class="nav-tab whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 text-slate-200 hover:bg-white/10">
+          <i class="fa-solid fa-shield-virus"></i><span>الفحص والتدقيق الآلي</span>
+        </button>
+        <button type="button" onclick="switchTab('sync')" id="tab-sync" class="nav-tab whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 text-slate-200 hover:bg-white/10">
+          <i class="fa-brands fa-google-drive"></i><span>المزامنة و Drive و Excel</span>
+        </button>
+        <button type="button" onclick="switchTab('users')" id="tab-users" class="nav-tab whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 text-slate-200 hover:bg-white/10">
+          <i class="fa-solid fa-users-gear"></i><span>المستخدمون وسجل التدقيق</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content Wrapper -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: EXECUTIVE DASHBOARD (الملخص التنفيذي)                           -->
+    <!-- ===================================================================== -->
+    <section id="view-dashboard" class="space-y-6">
+      <!-- Period Filter Bar & Customizer Trigger -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-xs border border-slate-200 space-y-4 print-card">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 no-print">
+              <button type="button" onclick="setGlobalPeriodMode('monthly')" id="gMode-monthly" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-xs transition">شهري</button>
+              <button type="button" onclick="setGlobalPeriodMode('quarterly')" id="gMode-quarterly" class="px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600 hover:text-slate-900 transition">ربع سنوي (Q1-Q4)</button>
+              <button type="button" onclick="setGlobalPeriodMode('all')" id="gMode-all" class="px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600 hover:text-slate-900 transition">سنوي / الكل</button>
+            </div>
+
+            <!-- Monthly Picker -->
+            <div id="gPicker-monthly" class="no-print">
+              <select id="globalMonthSelect" onchange="renderDashboard(); renderPnL();" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-bold text-slate-800 outline-none focus:ring-2 focus:ring-teal-500"></select>
+            </div>
+
+            <!-- Quarterly Picker -->
+            <div id="gPicker-quarterly" class="hidden flex items-center gap-2 no-print">
+              <select id="globalQuarterYear" onchange="renderDashboard(); renderPnL();" class="bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold">
+                <option value="2026" selected>2026</option>
+                <option value="2027">2027</option>
+              </select>
+              <select id="globalQuarterSelect" onchange="renderDashboard(); renderPnL();" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold">
+                <option value="Q1">الربع الأول Q1</option>
+                <option value="Q2">الربع الثاني Q2</option>
+                <option value="Q3">الربع الثالث Q3</option>
+                <option value="Q4" selected>الربع الرابع Q4</option>
+              </select>
+            </div>
+
+            <!-- Yearly / All Picker -->
+            <div id="gPicker-all" class="hidden no-print">
+              <select id="globalAllSelect" onchange="renderDashboard(); renderPnL();" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold">
+                <option value="ALL_SUM" selected>إجمالي كافة الأشهر المسجلة</option>
+                <option value="ALL_AVG">المتوسط الشهري العام</option>
+                <option value="YEAR_2026">إجمالي سنة 2026</option>
+                <option value="YEAR_2027">إجمالي سنة 2027</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="activePeriodBadge" class="px-3 py-1.5 rounded-xl bg-teal-50 text-teal-800 border border-teal-200 text-xs font-extrabold"></span>
+            <button type="button" onclick="toggleSummaryCustomizer()" class="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold transition">
+              <i class="fa-solid fa-sliders text-teal-600"></i><span>تخصيص عناصر الملخص</span>
+            </button>
+            <button type="button" onclick="window.print()" class="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold transition">
+              <i class="fa-solid fa-print"></i><span>طباعة التقرير</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Summary Customizer Collapsible Panel -->
+        <div id="summaryCustomizerPanel" class="hidden pt-4 border-t border-slate-200 space-y-4 no-print">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs font-extrabold text-slate-800"><i class="fa-solid fa-wand-magic-sparkles text-teal-600 ml-1"></i>تخصيص البطاقات والأقسام والبنود المعروضة في الملخص التنفيذي</h3>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="applySummaryPreset('all')" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 text-[11px] font-bold">تحديد الكل</button>
+              <button type="button" onclick="applySummaryPreset('exec')" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 text-[11px] font-bold">ملخص تنفيذي مختصر</button>
+              <button type="button" onclick="applySummaryPreset('liquidity')" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold">تقرير السيولة</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1.5">
+              <div class="font-extrabold text-slate-700 mb-1">بطاقات المؤشرات (KPIs)</div>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="cfg-kpi accent-teal-600" value="totalRev" onchange="saveSummaryConfig()" /> إجمالي الإيرادات</label>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="cfg-kpi accent-teal-600" value="totalExp" onchange="saveSummaryConfig()" /> إجمالي المصاريف</label>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="cfg-kpi accent-teal-600" value="netProfit" onchange="saveSummaryConfig()" /> صافي الربح التشغيلي</label>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="cfg-kpi accent-teal-600" value="profitMargin" onchange="saveSummaryConfig()" /> هامش الربح %</label>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="cfg-kpi accent-teal-600" value="liquidity" onchange="saveSummaryConfig()" /> موقف السيولة (كاش / مصرفي)</label>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="cfg-kpi accent-teal-600" value="hrRatio" onchange="saveSummaryConfig()" /> نسبة الموارد البشرية</label>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="cfg-kpi accent-teal-600" value="medRatio" onchange="saveSummaryConfig()" /> نسبة الأدوية والمواد</label>
+            </div>
+
+            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1.5">
+              <div class="font-extrabold text-slate-700 mb-1">الأقسام والجداول والرسوم</div>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="cfg-sec accent-teal-600" value="liquidityAlert" onchange="saveSummaryConfig()" /> تنبيه العجز المصرفي</label>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="cfg-sec accent-teal-600" value="groupsTable" onchange="saveSummaryConfig()" /> جدول ملخص المجموعات</label>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="cfg-sec accent-teal-600" value="liquidityTable" onchange="saveSummaryConfig()" /> جدول السيولة التفصيلي</label>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="cfg-sec accent-teal-600" value="selectedCodesTable" onchange="saveSummaryConfig()" /> جدول البنود المختارة</label>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="cfg-sec accent-teal-600" value="charts" onchange="saveSummaryConfig()" /> الرسوم البيانية التفاعلية (4 رسوم)</label>
+            </div>
+
+            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 flex flex-col">
+              <div class="flex justify-between items-center mb-1.5">
+                <span class="font-extrabold text-slate-700">تحديد بنود مخصصة للعرض</span>
+                <button type="button" onclick="toggleAllCustomCodes()" class="text-[11px] font-bold text-teal-700 hover:underline">تحديد/إلغاء الكل</button>
+              </div>
+              <div id="customCodesList" class="overflow-y-auto max-h-36 space-y-1 pr-1"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quarter / Multi-Month Banner -->
+      <div id="quarterSummaryBanner" class="hidden bg-gradient-to-l from-sky-50 to-teal-50 border border-teal-200 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 print-card">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 id="qBannerTitle" class="text-sm font-extrabold text-slate-800"></h3>
+            <span id="qIncompleteWarn" class="hidden px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[11px] font-extrabold">
+              <i class="fa-solid fa-triangle-exclamation ml-1"></i><span id="qIncompleteWarnText"></span>
+            </span>
+          </div>
+          <p id="qBannerSub" class="text-xs text-slate-600 mt-1"></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-4 text-xs">
+          <div class="bg-white px-3 py-2 rounded-xl border border-slate-200"><span class="text-slate-500 block">متوسط الدخل الشهري</span><span id="qAvgRev" class="font-extrabold text-sky-700 num-tabular">0</span></div>
+          <div class="bg-white px-3 py-2 rounded-xl border border-slate-200"><span class="text-slate-500 block">متوسط المصاريف الشهري</span><span id="qAvgExp" class="font-extrabold text-rose-700 num-tabular">0</span></div>
+          <div class="bg-white px-3 py-2 rounded-xl border border-slate-200"><span class="text-slate-500 block">متوسط صافي الربح الشهري</span><span id="qAvgProfit" class="font-extrabold text-emerald-700 num-tabular">0</span></div>
+        </div>
+      </div>
+
+      <!-- Bank Liquidity Deficit Alert -->
+      <div id="sec-liquidityAlert" class="hidden bg-rose-50 border border-rose-200 rounded-2xl p-4 flex items-start gap-3 print-card">
+        <div class="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0"><i class="fa-solid fa-building-columns"></i></div>
+        <div>
+          <h4 class="text-xs sm:text-sm font-extrabold text-rose-900">تنبيه فجوة السيولة المصرفية (Bank Deficit)</h4>
+          <p id="bankAlertText" class="text-xs text-rose-800 mt-0.5 leading-relaxed"></p>
+        </div>
+      </div>
+
+      <!-- KPI Cards Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="kpi-card bg-white rounded-2xl p-4 shadow-xs border border-slate-200 border-r-4 border-r-sky-600 print-card" data-kpi="totalRev">
+          <div class="flex justify-between items-start"><span class="text-xs font-bold text-slate-500">إجمالي الإيرادات</span><i class="fa-solid fa-arrow-trend-up text-sky-500"></i></div>
+          <div id="kpiRev" class="text-2xl font-extrabold text-slate-900 mt-1.5 num-tabular">0 د.ل</div>
+          <div id="kpiRevSub" class="flex justify-between text-[11px] text-slate-500 mt-2 pt-2 border-t border-slate-100"></div>
+        </div>
+
+        <div class="kpi-card bg-white rounded-2xl p-4 shadow-xs border border-slate-200 border-r-4 border-r-rose-600 print-card" data-kpi="totalExp">
+          <div class="flex justify-between items-start"><span class="text-xs font-bold text-slate-500">إجمالي المصاريف</span><i class="fa-solid fa-arrow-trend-down text-rose-500"></i></div>
+          <div id="kpiExp" class="text-2xl font-extrabold text-slate-900 mt-1.5 num-tabular">0 د.ل</div>
+          <div id="kpiExpSub" class="flex justify-between text-[11px] text-slate-500 mt-2 pt-2 border-t border-slate-100"></div>
+        </div>
+
+        <div class="kpi-card bg-white rounded-2xl p-4 shadow-xs border border-slate-200 border-r-4 border-r-emerald-600 print-card" data-kpi="netProfit">
+          <div class="flex justify-between items-start"><span class="text-xs font-bold text-slate-500">صافي الربح التشغيلي</span><i class="fa-solid fa-coins text-emerald-500"></i></div>
+          <div id="kpiProfit" class="text-2xl font-extrabold text-emerald-600 mt-1.5 num-tabular">0 د.ل</div>
+          <div class="flex justify-between text-[11px] text-slate-500 mt-2 pt-2 border-t border-slate-100">
+            <span>م1: <b id="kpiG1Net" class="num-tabular">0</b></span>
+            <span>م2: <b id="kpiG2Net" class="num-tabular">0</b></span>
+          </div>
+        </div>
+
+        <div class="kpi-card bg-white rounded-2xl p-4 shadow-xs border border-slate-200 border-r-4 border-r-teal-600 print-card" data-kpi="profitMargin">
+          <div class="flex justify-between items-start"><span class="text-xs font-bold text-slate-500">هامش الربح %</span><span id="kpiMarginBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold"></span></div>
+          <div id="kpiMargin" class="text-2xl font-extrabold text-teal-700 mt-1.5 num-tabular">0.0%</div>
+          <div class="text-[11px] text-slate-500 mt-2 pt-2 border-t border-slate-100">نسبة صافي الربح إلى إجمالي الإيراد</div>
+        </div>
+
+        <div class="kpi-card bg-white rounded-2xl p-4 shadow-xs border border-slate-200 sm:col-span-2 print-card" data-kpi="liquidity">
+          <div class="flex justify-between items-center mb-2"><span class="text-xs font-extrabold text-slate-700"><i class="fa-solid fa-wallet text-teal-600 ml-1"></i>موقف السيولة (كاش مقابل مصرفي)</span></div>
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div class="bg-amber-50 p-2.5 rounded-xl border border-amber-200"><span class="text-amber-800 block">صافي الكاش (Cash)</span><span id="kpiCash" class="text-base font-extrabold text-amber-900 num-tabular">0 د.ل</span></div>
+            <div class="bg-indigo-50 p-2.5 rounded-xl border border-indigo-200"><span class="text-indigo-800 block">صافي المصرفي (Bank)</span><span id="kpiBank" class="text-base font-extrabold text-indigo-900 num-tabular">0 د.ل</span></div>
+          </div>
+        </div>
+
+        <div class="kpi-card bg-white rounded-2xl p-4 shadow-xs border border-slate-200 print-card" data-kpi="hrRatio">
+          <div class="flex justify-between items-start"><span class="text-xs font-bold text-slate-500">نسبة الموارد البشرية والأطباء</span><i class="fa-solid fa-user-doctor text-indigo-500"></i></div>
+          <div id="kpiHrPct" class="text-2xl font-extrabold text-indigo-700 mt-1.5 num-tabular">0.0%</div>
+          <div id="kpiHrVal" class="text-[11px] text-slate-500 mt-2 pt-2 border-t border-slate-100"></div>
+        </div>
+
+        <div class="kpi-card bg-white rounded-2xl p-4 shadow-xs border border-slate-200 print-card" data-kpi="medRatio">
+          <div class="flex justify-between items-start"><span class="text-xs font-bold text-slate-500">نسبة الأدوية والمشتريات</span><i class="fa-solid fa-pills text-amber-500"></i></div>
+          <div id="kpiMedPct" class="text-2xl font-extrabold text-amber-700 mt-1.5 num-tabular">0.0%</div>
+          <div id="kpiMedVal" class="text-[11px] text-slate-500 mt-2 pt-2 border-t border-slate-100"></div>
+        </div>
+      </div>
+
+      <!-- Summary Tables -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div id="sec-groupsTable" class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden print-card">
+          <div class="p-4 bg-slate-50 border-b font-extrabold text-sm text-slate-800">ملخص الأداء حسب المجموعة</div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-right text-xs sm:text-sm">
+              <thead><tr class="bg-slate-100 text-slate-600 font-extrabold border-b"><th class="py-2.5 px-4">المجموعة</th><th class="py-2.5 px-4 text-left">الإيراد</th><th class="py-2.5 px-4 text-left">المصروف</th><th class="py-2.5 px-4 text-left">الصافي (50/50)</th></tr></thead>
+              <tbody id="dashGroupsBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="sec-liquidityTable" class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden print-card">
+          <div class="p-4 bg-slate-50 border-b font-extrabold text-sm text-slate-800">تدفقات السيولة (كاش مقابل مصرفي)</div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-right text-xs sm:text-sm">
+              <thead><tr class="bg-slate-100 text-slate-600 font-extrabold border-b"><th class="py-2.5 px-4">القناة</th><th class="py-2.5 px-4 text-left">المقبوضات</th><th class="py-2.5 px-4 text-left">المدفوعات</th><th class="py-2.5 px-4 text-left">صافي التدفق</th></tr></thead>
+              <tbody id="dashLiquidityBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Selected Codes Table -->
+      <div id="sec-selectedCodesTable" class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden print-card">
+        <div class="p-4 bg-slate-50 border-b flex justify-between items-center">
+          <span class="font-extrabold text-sm text-slate-800">البنود المختارة للمتابعة السريعة</span>
+          <span id="selCodesBadge" class="px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-800 text-xs font-bold"></span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-right text-xs sm:text-sm">
+            <thead><tr class="bg-slate-100 text-slate-600 font-extrabold border-b"><th class="py-2.5 px-4">الكود</th><th class="py-2.5 px-4">البند</th><th class="py-2.5 px-4">النوع</th><th class="py-2.5 px-4 text-left">مصرفي</th><th class="py-2.5 px-4 text-left">كاش</th><th class="py-2.5 px-4 text-left">الإجمالي (د.ل)</th></tr></thead>
+            <tbody id="dashSelectedCodesBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 4 Interactive Charts -->
+      <div id="sec-charts" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 print-card">
+          <h3 class="text-sm font-extrabold text-slate-800 mb-3">الأداء المالي الشهري (الإيرادات والمصاريف والربح)</h3>
+          <div class="relative h-64 w-full"><canvas id="chartTrend"></canvas></div>
+        </div>
+        <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 print-card">
+          <h3 class="text-sm font-extrabold text-slate-800 mb-3">توزيع الإيرادات حسب القسم</h3>
+          <div class="relative h-64 w-full"><canvas id="chartRevMix"></canvas></div>
+        </div>
+        <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 print-card">
+          <h3 class="text-sm font-extrabold text-slate-800 mb-3">مقارنة التدفقات النقدية (كاش مقابل مصرفي)</h3>
+          <div class="relative h-64 w-full"><canvas id="chartCashBank"></canvas></div>
+        </div>
+        <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 print-card">
+          <h3 class="text-sm font-extrabold text-slate-800 mb-3">هيكل التكاليف والمصروفات</h3>
+          <div class="relative h-64 w-full"><canvas id="chartExpStruct"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: GROUP-CLASSIFIED DETAILED P&L STATEMENT                        -->
+    <!-- ===================================================================== -->
+    <section id="view-pnl" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-4 print-card">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-800 flex items-center gap-2">
+              <i class="fa-solid fa-scale-balanced text-teal-600"></i>
+              <span>قائمة الدخل التفصيلية حسب المجموعة (P&L)</span>
+            </h2>
+            <p id="pnlPeriodSubtitle" class="text-xs text-teal-700 font-bold mt-1"></p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 no-print">
+            <div class="flex items-center gap-2">
+              <label for="allocMethodSelect" class="text-xs font-bold text-slate-600">توزيع المصاريف المشتركة (م3):</label>
+              <select id="allocMethodSelect" onchange="renderPnL()" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-slate-800 outline-none focus:ring-2 focus:ring-teal-500">
+                <option value="equal">توزيع متساوي (50% / 50%)</option>
+                <option value="revenue">توزيع نسبي حسب حصة الإيراد</option>
+              </select>
+            </div>
+            <button type="button" onclick="window.print()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold transition">
+              <i class="fa-solid fa-print"></i><span>طباعة القائمة</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Group Filter Buttons -->
+        <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2 no-print">
+          <span class="text-xs font-extrabold text-slate-600 ml-1">تصفية العرض:</span>
+          <button type="button" onclick="setPnlGroupFilter('ALL')" id="pnlFilter-ALL" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-teal-600 text-white shadow-xs transition">عرض الكل (الإجمالي الموحّد)</button>
+          <button type="button" onclick="setPnlGroupFilter('G1')" id="pnlFilter-G1" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">المجموعة 1 (العمليات والعناية)</button>
+          <button type="button" onclick="setPnlGroupFilter('G2')" id="pnlFilter-G2" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">المجموعة 2 (العيادات والإسعاف)</button>
+          <button type="button" onclick="setPnlGroupFilter('G3')" id="pnlFilter-G3" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">المجموعة 3 (المصاريف المشتركة)</button>
+        </div>
+      </div>
+
+      <!-- Dynamic KPI Summary Cards (Updates Automatically by Group Filter) -->
+      <div id="pnlDynamicKpis" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+      <!-- Dynamic Group-Classified P&L & Unified Total Container -->
+      <div id="pnlClassifiedContainer" class="space-y-6"></div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: PERIOD & QUARTERLY COMPARISONS (QoQ & MoM)                     -->
+    <!-- ===================================================================== -->
+    <section id="view-compare" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-code-compare text-sky-600"></i><span>مقارنة الأرباع والفترات (QoQ & MoM)</span></h2>
+            <p class="text-xs text-slate-500 mt-0.5">مقارنة دقيقة بالإجمالي وبالمتوسط الشهري العادل لضمان دقة التحليل</p>
+          </div>
+          <div class="inline-flex rounded-xl bg-slate-200/80 p-1 self-start">
+            <button type="button" onclick="setCompMode('quarter')" id="cMode-quarter" class="px-4 py-2 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-xs transition">مقارنة ربع سنوي (QoQ)</button>
+            <button type="button" onclick="setCompMode('month')" id="cMode-month" class="px-4 py-2 rounded-lg text-xs font-extrabold text-slate-600 hover:text-slate-900 transition">مقارنة شهر بشهر (MoM)</button>
+          </div>
+        </div>
+
+        <!-- QoQ Selectors -->
+        <div id="compPick-quarter" class="flex flex-wrap items-center gap-4 pt-2 border-t border-slate-100">
+          <div class="flex items-center gap-2 bg-sky-50 px-3 py-2 rounded-xl border border-sky-200">
+            <span class="text-xs font-extrabold text-sky-900">الربع الأول (الأساس):</span>
+            <select id="compQYearA" onchange="renderComparison()" class="bg-white border rounded-lg px-2 py-1 text-xs font-bold"><option value="2026" selected>2026</option><option value="2027">2027</option></select>
+            <select id="compQPerA" onchange="renderComparison()" class="bg-white border rounded-lg px-2.5 py-1 text-xs font-bold"><option value="Q1">Q1</option><option value="Q2">Q2</option><option value="Q3" selected>Q3</option><option value="Q4">Q4</option></select>
+          </div>
+          <div class="flex items-center gap-2 bg-teal-50 px-3 py-2 rounded-xl border border-teal-200">
+            <span class="text-xs font-extrabold text-teal-900">الربع الثاني (المقارنة):</span>
+            <select id="compQYearB" onchange="renderComparison()" class="bg-white border rounded-lg px-2 py-1 text-xs font-bold"><option value="2026" selected>2026</option><option value="2027">2027</option></select>
+            <select id="compQPerB" onchange="renderComparison()" class="bg-white border rounded-lg px-2.5 py-1 text-xs font-bold"><option value="Q1">Q1</option><option value="Q2">Q2</option><option value="Q3">Q3</option><option value="Q4" selected>Q4</option></select>
+          </div>
+        </div>
+
+        <!-- MoM Selectors -->
+        <div id="compPick-month" class="hidden flex flex-wrap items-center gap-4 pt-2 border-t border-slate-100">
+          <div class="flex items-center gap-2"><span class="text-xs font-bold text-slate-600">الشهر أ:</span><select id="compMonthA" onchange="renderComparison()" class="bg-slate-50 border rounded-xl px-3 py-1.5 text-xs font-bold"></select></div>
+          <div class="flex items-center gap-2"><span class="text-xs font-bold text-slate-600">الشهر ب:</span><select id="compMonthB" onchange="renderComparison()" class="bg-slate-50 border rounded-xl px-3 py-1.5 text-xs font-bold"></select></div>
+        </div>
+      </div>
+
+      <!-- Executive Comparison + Chart -->
+      <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-5">
+        <div id="compFairNote" class="hidden text-xs bg-amber-50 border border-amber-200 text-amber-900 px-4 py-2.5 rounded-xl flex items-center gap-2">
+          <i class="fa-solid fa-scale-unbalanced text-amber-600"></i><span id="compFairNoteText"></span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-7 border border-slate-200 rounded-2xl overflow-hidden">
+            <div class="px-4 py-2.5 bg-slate-100 text-xs font-extrabold text-slate-700 border-b">ملخص المؤشرات التنفيذية (الإجمالي والمتوسط الشهري العادل)</div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-right text-xs">
+                <thead><tr class="bg-slate-50 text-slate-600 font-extrabold border-b"><th class="py-2.5 px-3">المؤشر</th><th id="cExecA" class="py-2.5 px-3 text-left">أ</th><th id="cExecB" class="py-2.5 px-3 text-left">ب</th><th class="py-2.5 px-3 text-left">الفارق</th><th class="py-2.5 px-3 text-left">التغير %</th></tr></thead>
+                <tbody id="compExecBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="lg:col-span-5 border border-slate-200 rounded-2xl p-4">
+            <h4 class="text-xs font-extrabold text-slate-700 mb-2">الرسم البياني المقارن</h4>
+            <div class="relative h-64 w-full"><canvas id="chartCompare"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Detailed Category Variance Table -->
+      <div class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
+        <div class="p-4 bg-slate-50 border-b font-extrabold text-sm text-slate-800">مقارنة الفروقات التفصيلية حسب البند</div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-right border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-slate-600 text-xs font-extrabold border-b">
+                <th class="py-3 px-4">الكود</th>
+                <th class="py-3 px-4">البند</th>
+                <th class="py-3 px-4">النوع</th>
+                <th id="cDetA" class="py-3 px-4 text-left">أ</th>
+                <th id="cDetB" class="py-3 px-4 text-left">ب</th>
+                <th class="py-3 px-4 text-left">الفرق</th>
+                <th class="py-3 px-4 text-left">التغير %</th>
+              </tr>
+            </thead>
+            <tbody id="compDetBody" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 4: SMART DATA ENTRY & MASTER CATEGORIES                           -->
+    <!-- ===================================================================== -->
+    <section id="view-entry" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-pen-to-square text-teal-600"></i><span>إدخال وتعديل البيانات الشهرية</span></h2>
+          <p class="text-xs text-slate-500 mt-0.5">نموذج مقيد يمنع تكرار الأكواد مع إمكانية استنساخ المصاريف الثابتة من الشهر السابق</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="entryMonthSelect" onchange="loadMonthIntoForm(this.value)" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold outline-none"></select>
+          <input type="month" id="newMonthPicker" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-bold outline-none" />
+          <button type="button" onclick="createNewMonth()" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition"><i class="fa-solid fa-plus ml-1"></i>شهر جديد</button>
+          <button type="button" onclick="cloneFixedExpensesFromPrev()" class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition"><i class="fa-solid fa-copy ml-1"></i>نسخ الثوابت من الشهر السابق</button>
+        </div>
+      </div>
+
+      <!-- Live Summary Strip -->
+      <div class="bg-gradient-to-l from-slate-800 to-slate-900 text-white rounded-2xl p-4 shadow-md flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span id="editingMonthBadge" class="px-3 py-1 rounded-xl bg-teal-500/20 border border-teal-400/40 text-teal-300 text-sm font-extrabold"></span>
+          <span class="text-xs text-slate-300">المعاينة الحية:</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-5 text-xs sm:text-sm">
+          <div><span class="text-slate-400">الدخل: </span><span id="liveRev" class="font-extrabold text-sky-400 num-tabular">0</span></div>
+          <div><span class="text-slate-400">المصاريف: </span><span id="liveExp" class="font-extrabold text-rose-400 num-tabular">0</span></div>
+          <div><span class="text-slate-400">الصافي: </span><span id="liveNet" class="font-extrabold text-emerald-400 num-tabular">0</span></div>
+          <button type="button" onclick="saveEntryForm()" class="px-5 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-extrabold text-xs sm:text-sm shadow transition"><i class="fa-solid fa-floppy-disk ml-1"></i>حفظ بيانات الشهر</button>
+        </div>
+      </div>
+
+      <div id="entryFormContainer" class="space-y-6"></div>
+
+      <div class="flex flex-wrap justify-between items-center gap-3 bg-white p-4 rounded-2xl border border-slate-200">
+        <button type="button" id="btnDeleteMonth" onclick="promptDeleteMonth()" class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold"><i class="fa-solid fa-trash-can ml-1"></i>حذف هذا الشهر</button>
+        <button type="button" onclick="saveEntryForm()" class="px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-sm shadow"><i class="fa-solid fa-check-circle ml-1"></i>حفظ واعتماد التعديلات</button>
+      </div>
+
+      <!-- Master Categories Section -->
+      <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-4">
+        <h3 class="text-base font-extrabold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-sitemap text-teal-600"></i><span>دليل الأكواد المحاسبية الموحد (Master Categories)</span></h3>
+        <div id="addCatBox" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+          <input type="text" id="newCatCode" placeholder="الكود (مثال: R2-DNT)" class="bg-white border rounded-xl px-3 py-2 text-xs font-bold uppercase outline-none" />
+          <input type="text" id="newCatName" placeholder="اسم البند بالعربية" class="sm:col-span-2 bg-white border rounded-xl px-3 py-2 text-xs outline-none" />
+          <select id="newCatGroupType" class="bg-white border rounded-xl px-3 py-2 text-xs font-bold outline-none">
+            <option value="G1|REV">المجموعة 1 - إيرادات</option>
+            <option value="G1|EXP">المجموعة 1 - مصاريف</option>
+            <option value="G2|REV">المجموعة 2 - إيرادات</option>
+            <option value="G2|EXP">المجموعة 2 - مصاريف</option>
+            <option value="G3|EXP">المجموعة 3 - مشتركة</option>
+          </select>
+          <button type="button" onclick="addNewCategory()" class="py-2 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs"><i class="fa-solid fa-plus ml-1"></i>إضافة بند</button>
+        </div>
+        <div class="overflow-x-auto max-h-72">
+          <table class="w-full text-right text-xs sm:text-sm">
+            <thead><tr class="bg-slate-100 text-slate-600 font-extrabold border-b"><th class="py-2.5 px-4">الكود</th><th class="py-2.5 px-4">الوصف</th><th class="py-2.5 px-4">المجموعة</th><th class="py-2.5 px-4">النوع</th><th class="py-2.5 px-4 text-center">إجراء</th></tr></thead>
+            <tbody id="masterCatsBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 5: AUTOMATED SELF-TEST & FINANCIAL DIAGNOSTICS                    -->
+    <!-- ===================================================================== -->
+    <section id="view-diagnostics" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-shield-virus text-indigo-600"></i><span>الفحص والتدقيق الآلي للمنظومة والبيانات المالية</span></h2>
+          <p class="text-xs text-slate-500 mt-0.5">اختبار برمجي ومحاسبي شامل للتحقق من توازن المعادلات، كشف المخاطر المالية، وفحص جاهزية المصادقة والتخزين</p>
+        </div>
+        <button type="button" onclick="runFullDiagnostics()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow transition flex items-center gap-2">
+          <i class="fa-solid fa-play"></i><span>تشغيل الفحص الشامل الآن</span>
+        </button>
+      </div>
+
+      <!-- Summary Score Strip -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-center justify-between">
+          <div><span class="text-xs font-bold text-emerald-800">اختبارات ناجحة (PASS)</span><div id="diagPassCount" class="text-2xl font-extrabold text-emerald-700 num-tabular">0</div></div>
+          <i class="fa-solid fa-circle-check text-3xl text-emerald-500"></i>
+        </div>
+        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center justify-between">
+          <div><span class="text-xs font-bold text-amber-800">تنبيهات ومخاطر مالية (WARN)</span><div id="diagWarnCount" class="text-2xl font-extrabold text-amber-700 num-tabular">0</div></div>
+          <i class="fa-solid fa-triangle-exclamation text-3xl text-amber-500"></i>
+        </div>
+        <div class="bg-rose-50 border border-rose-200 rounded-2xl p-4 flex items-center justify-between">
+          <div><span class="text-xs font-bold text-rose-800">أخطاء حرجة (FAIL)</span><div id="diagFailCount" class="text-2xl font-extrabold text-rose-700 num-tabular">0</div></div>
+          <i class="fa-solid fa-circle-xmark text-3xl text-rose-500"></i>
+        </div>
+      </div>
+
+      <!-- Diagnostic Results Cards -->
+      <div id="diagnosticsResultsContainer" class="space-y-4"></div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 6: EXCEL IMPORT/EXPORT, JSON BACKUP & GOOGLE DRIVE SYNC           -->
+    <!-- ===================================================================== -->
+    <section id="view-sync" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
+        <h2 class="text-lg font-extrabold text-slate-800 flex items-center gap-2"><i class="fa-brands fa-google-drive text-sky-600 text-xl"></i><span>المزامنة و Google Drive واستيراد/تصدير Excel</span></h2>
+        <p class="text-xs text-slate-500 mt-0.5">استيراد ذكي مع توحيد الأكواد، تصدير Excel من 5 أوراق، نسخ احتياطي JSON، والربط المباشر مع Google Drive</p>
+      </div>
+
+      <!-- Excel & JSON Local Tools -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 space-y-3">
+          <h3 class="text-sm font-extrabold text-slate-800"><i class="fa-solid fa-file-import text-sky-600 ml-1"></i>استيراد ملف Excel (.xlsx)</h3>
+          <p class="text-xs text-slate-500">يقرأ أوراق Monthly_Revenue و Monthly_Expenses (أو الأوراق العربية) ويوحّد الأكواد تلقائياً.</p>
+          <label for="excelImportInput" class="block w-full text-center cursor-pointer py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold transition">
+            اختيار ملف Excel للاستيراد
+            <input type="file" id="excelImportInput" accept=".xlsx,.xls" class="hidden" onchange="handleExcelImport(event)" />
+          </label>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 space-y-3">
+          <h3 class="text-sm font-extrabold text-slate-800"><i class="fa-solid fa-file-excel text-emerald-600 ml-1"></i>تصدير Excel متعدد الأوراق</h3>
+          <p class="text-xs text-slate-500">يصدر 5 أوراق عمل: دليل الأكواد، الإيرادات، المصاريف، قائمة الدخل، ومقارنة الأرباع.</p>
+          <button type="button" onclick="exportToExcel()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition">تصدير التقرير الشامل (.xlsx)</button>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 space-y-3">
+          <h3 class="text-sm font-extrabold text-slate-800"><i class="fa-solid fa-database text-teal-600 ml-1"></i>نسخة احتياطية محلية (JSON)</h3>
+          <p class="text-xs text-slate-500">حفظ أو استعادة كامل قاعدة بيانات المستشفى والمستخدمين بملف JSON واحد.</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="downloadJsonBackup()" class="py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold">تنزيل JSON</button>
+            <label for="jsonRestoreInput" class="cursor-pointer text-center py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">
+              استعادة JSON
+              <input type="file" id="jsonRestoreInput" accept=".json" class="hidden" onchange="handleJsonRestore(event)" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Google Drive Dual Sync -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl p-6 shadow-xs border border-slate-200 space-y-4">
+          <div class="flex justify-between items-center border-b pb-3">
+            <div><span class="text-[11px] font-bold bg-sky-50 text-sky-700 px-2 py-0.5 rounded-full">OAuth 2.0</span><h3 class="text-sm font-extrabold text-slate-800 mt-1">الربط المباشر عبر Google Drive API</h3></div>
+            <span id="oauthBadge" class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold">غير متصل</span>
+          </div>
+          <div class="space-y-3 text-xs">
+            <input type="text" id="gClientId" placeholder="Google Client ID (xxxx.apps.googleusercontent.com)" oninput="saveDriveCfg()" class="w-full bg-slate-50 border rounded-xl px-3 py-2 font-mono" />
+            <input type="text" id="gFolderId" placeholder="Folder ID (اختياري)" oninput="saveDriveCfg()" class="w-full bg-slate-50 border rounded-xl px-3 py-2 font-mono" />
+          </div>
+          <button type="button" onclick="connectGoogleOAuth()" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-xs transition"><i class="fa-brands fa-google ml-1"></i>تسجيل الدخول والربط بحساب Google</button>
+          <div class="grid grid-cols-2 gap-2 pt-2 border-t">
+            <button type="button" onclick="uploadDriveOAuth('excel')" class="py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">رفع Excel إلى Drive</button>
+            <button type="button" onclick="uploadDriveOAuth('json')" class="py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold">رفع نسخة JSON</button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-6 shadow-xs border border-slate-200 space-y-3">
+          <div class="flex justify-between items-center border-b pb-3">
+            <div><span class="text-[11px] font-bold bg-teal-50 text-teal-700 px-2 py-0.5 rounded-full">سريع بدون Cloud Console</span><h3 class="text-sm font-extrabold text-slate-800 mt-1">الربط عبر Google Apps Script</h3></div>
+            <button type="button" onclick="copyAppsScript()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white text-[11px] font-bold"><i class="fa-solid fa-copy ml-1"></i>نسخ الكود</button>
+          </div>
+          <pre id="appsScriptBox" dir="ltr" class="bg-slate-900 text-emerald-300 rounded-xl p-3 font-mono text-[11px] overflow-x-auto">function doPost(e) {
+  var d = JSON.parse(e.postData.contents);
+  var f = DriveApp.getFoldersByName("Hospital_Backups");
+  var folder = f.hasNext() ? f.next() : DriveApp.createFolder("Hospital_Backups");
+  var blob = Utilities.newBlob(Utilities.base64Decode(d.base64), d.mimeType, d.fileName);
+  folder.createFile(blob);
+  return ContentService.createTextOutput("ok");
+}</pre>
+          <input type="url" id="gScriptUrl" placeholder="رابط Web App URL (https://script.google.com/macros/s/.../exec)" oninput="saveDriveCfg()" class="w-full bg-slate-50 border rounded-xl px-3 py-2 font-mono text-xs" />
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="uploadViaAppsScript('excel')" class="py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">رفع Excel عبر السكربت</button>
+            <button type="button" onclick="uploadViaAppsScript('json')" class="py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold">رفع JSON عبر السكربت</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 7: USERS, RBAC & AUDIT LOG                                        -->
+    <!-- ===================================================================== -->
+    <section id="view-users" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-users-gear text-teal-600"></i><span>إدارة المستخدمين والصلاحيات وسجل التدقيق</span></h2>
+          <p class="text-xs text-slate-500 mt-0.5">تشفير محلي حتمي للأرقام السرية والتحكم الكامل في صلاحيات الموظفين</p>
+        </div>
+        <button type="button" id="btnResetDefaults" onclick="promptResetDefaults()" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold">إعادة ضبط البيانات الافتراضية</button>
+      </div>
+
+      <!-- Add User Form -->
+      <div id="adminAddUserBox" class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
+        <h3 class="text-sm font-extrabold text-slate-800 mb-3">إضافة مستخدم جديد</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <input type="text" id="newUName" placeholder="اسم المستخدم" class="bg-slate-50 border rounded-xl px-3 py-2 text-xs font-bold outline-none" />
+          <input type="password" id="newUPin" placeholder="الرقم السري (PIN)" class="bg-slate-50 border rounded-xl px-3 py-2 text-xs font-mono font-bold outline-none" />
+          <select id="newURole" class="bg-slate-50 border rounded-xl px-3 py-2 text-xs font-bold outline-none">
+            <option value="admin">مدير نظام (كامل الصلاحيات)</option>
+            <option value="accountant">محاسب (إدخال وتقارير)</option>
+            <option value="entry">مدخل بيانات (إدخال فقط)</option>
+            <option value="viewer">مطلع فقط (عرض فقط)</option>
+          </select>
+          <button type="button" onclick="addNewUser()" class="py-2 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs"><i class="fa-solid fa-user-plus ml-1"></i>إضافة المستخدم</button>
+        </div>
+      </div>
+
+      <!-- Users Table -->
+      <div class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
+        <div class="p-4 bg-slate-50 border-b font-extrabold text-sm text-slate-800">قائمة المستخدمين</div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-right text-xs sm:text-sm">
+            <thead><tr class="bg-slate-100 text-slate-600 font-extrabold border-b"><th class="py-3 px-4">المستخدم</th><th class="py-3 px-4">الصلاحية</th><th class="py-3 px-4">الحالة</th><th class="py-3 px-4 text-center">إجراءات</th></tr></thead>
+            <tbody id="usersTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Audit Log -->
+      <div class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
+        <div class="p-4 bg-slate-50 border-b flex flex-wrap justify-between items-center gap-2">
+          <span class="font-extrabold text-sm text-slate-800"><i class="fa-solid fa-clock-rotate-left text-sky-600 ml-1"></i>سجل تدقيق العمليات (Audit Log)</span>
+          <div class="flex items-center gap-2">
+            <input type="text" id="auditFilterInput" placeholder="بحث في السجل..." oninput="renderAuditLog()" class="bg-white border rounded-lg px-2.5 py-1 text-xs outline-none" />
+            <button type="button" onclick="exportAuditCsv()" class="px-3 py-1 rounded-lg bg-sky-600 text-white text-xs font-bold">تصدير سجل التدقيق CSV</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto max-h-80">
+          <table class="w-full text-right text-xs">
+            <thead><tr class="bg-slate-100 text-slate-600 font-extrabold border-b"><th class="py-2.5 px-4">الوقت</th><th class="py-2.5 px-4">المستخدم</th><th class="py-2.5 px-4">الصلاحية</th><th class="py-2.5 px-4">العملية</th><th class="py-2.5 px-4">التفاصيل</th></tr></thead>
+            <tbody id="auditBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="bg-white border-t border-slate-200 py-4 mt-10 no-print">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-slate-500">
+      <div>المنظومة المالية الذكية للمستشفى الخاص • الإصدار 3.4 المستقر</div>
+      <div>تعمل محلياً وبأمان كامل بالدينار الليبي (د.ل) مع دعم Excel و Google Drive</div>
+    </div>
+  </footer>
+
+  <!-- ======================================================================= -->
+  <!-- COMPLETE JAVASCRIPT ENGINE (v3.4 ROCK-SOLID & SELF-HEALING)             -->
+  <!-- ======================================================================= -->
+  <script>
+    // =========================================================================
+    // 1. SAFE STORAGE WRAPPER (SANDBOX / IFRAME PROOF)
+    // =========================================================================
+    const STORAGE_KEY = 'hospital_fin_v34_state';
+    const memStorage = {};
+    let isLocalStorageAvailable = false;
+
+    const safeStorage = {
+      getItem(key) {
+        try {
+          const val = window.localStorage.getItem(key);
+          isLocalStorageAvailable = true;
+          return val;
+        } catch (e) {
+          isLocalStorageAvailable = false;
+          return Object.prototype.hasOwnProperty.call(memStorage, key) ? memStorage[key] : null;
+        }
+      },
+      setItem(key, val) {
+        memStorage[key] = String(val);
+        try {
+          window.localStorage.setItem(key, String(val));
+          isLocalStorageAvailable = true;
+        } catch (e) {
+          isLocalStorageAvailable = false;
+        }
+      },
+      removeItem(key) {
+        delete memStorage[key];
+        try {
+          window.localStorage.removeItem(key);
+        } catch (e) {}
+      }
+    };
+
+    // =========================================================================
+    // 2. PURE-JS DETERMINISTIC PIN HASHING & DIGIT NORMALIZATION
+    // =========================================================================
+    function normalizeDigits(str) {
+      if (str === null || str === undefined) return '';
+      const ar = '٠١٢٣٤٥٦٧٨٩';
+      const fa = '۰۱۲۳۴۵۶۷۸۹';
+      return String(str).trim().replace(/[٠-٩]/g, d => String(ar.indexOf(d))).replace(/[۰-۹]/g, d => String(fa.indexOf(d)));
+    }
+
+    function hashPin(pin) {
+      const clean = normalizeDigits(pin);
+      let h1 = 0xdeadbeef ^ clean.length;
+      let h2 = 0x41c6ce57 ^ clean.length;
+      for (let i = 0; i < clean.length; i++) {
+        const ch = clean.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      return 'v34_' + (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+    }
+
+    // =========================================================================
+    // 3. DEFAULT MASTER DATA (EXACT HOSPITAL FIGURES IN LYD)
+    // =========================================================================
+    const ROLE_LABELS = {
+      admin: 'مدير نظام',
+      accountant: 'محاسب',
+      entry: 'مدخل بيانات',
+      viewer: 'مطلع فقط'
+    };
+
+    const MONTH_AR = {
+      Jan: 'يناير', Feb: 'فبراير', Mar: 'مارس', Apr: 'أبريل',
+      May: 'مايو', Jun: 'يونيو', Jul: 'يوليو', Aug: 'أغسطس',
+      Sep: 'سبتمبر', Oct: 'أكتوبر', Nov: 'نوفمبر', Dec: 'ديسمبر'
+    };
+    const MONTH_ORDER = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const QUARTER_MONTHS = {
+      Q1: ['Jan', 'Feb', 'Mar'],
+      Q2: ['Apr', 'May', 'Jun'],
+      Q3: ['Jul', 'Aug', 'Sep'],
+      Q4: ['Oct', 'Nov', 'Dec']
+    };
+
+    const DEFAULT_CATEGORIES = [
+      // Group 1 Revenue
+      { code: 'R1-OR',  name: 'دخل العمليات', group: 'G1', type: 'REV', subType: 'REV', isDefault: true },
+      { code: 'R1-ORM', name: 'دخل مواد العمليات', group: 'G1', type: 'REV', subType: 'REV', isDefault: true },
+      { code: 'R1-ICU', name: 'دخل العناية وقسم الباطنة', group: 'G1', type: 'REV', subType: 'REV', isDefault: true },
+      { code: 'R1-AMB', name: 'دخل سيارة الإسعاف', group: 'G1', type: 'REV', subType: 'REV', isDefault: true },
+      { code: 'R1-OTH', name: 'إيرادات أخرى (م1)', group: 'G1', type: 'REV', subType: 'REV', isDefault: true },
+      // Group 2 Revenue
+      { code: 'R2-OPD', name: 'دخل العيادات (OPD)', group: 'G2', type: 'REV', subType: 'REV', isDefault: true },
+      { code: 'R2-ER',  name: 'دخل الإسعاف (ER)', group: 'G2', type: 'REV', subType: 'REV', isDefault: true },
+      { code: 'R2-XRY', name: 'دخل الأشعة (X-Ray)', group: 'G2', type: 'REV', subType: 'REV', isDefault: true },
+      { code: 'R2-LAB', name: 'دخل معمل التحاليل', group: 'G2', type: 'REV', subType: 'REV', isDefault: true },
+      { code: 'R2-OTH', name: 'إيرادات أخرى (م2)', group: 'G2', type: 'REV', subType: 'REV', isDefault: true },
+      // Group 1 Expenses
+      { code: 'E1-DOC',   name: 'مصاريف أطباء العمليات', group: 'G1', type: 'EXP', subType: 'HR', isDefault: true },
+      { code: 'E1-ICUDR', name: 'مصاريف أطباء العناية', group: 'G1', type: 'EXP', subType: 'HR', isDefault: true },
+      { code: 'E1-SAL',   name: 'مرتبات الموظفين قسم الإيواء', group: 'G1', type: 'EXP', subType: 'HR', isDefault: true },
+      { code: 'E1-NUR',   name: 'مرتبات تمريض العناية والإيواء', group: 'G1', type: 'EXP', subType: 'HR', isDefault: true },
+      { code: 'E1-ORM',   name: 'مصاريف أدوية ومواد قسم العمليات', group: 'G1', type: 'EXP', subType: 'MED', isDefault: true },
+      { code: 'E1-WRD',   name: 'مصاريف أدوية ومواد قسم الإيواء', group: 'G1', type: 'EXP', subType: 'MED', isDefault: true },
+      { code: 'E1-ICU',   name: 'مصاريف أدوية ومواد قسم العناية', group: 'G1', type: 'EXP', subType: 'MED', isDefault: true },
+      { code: 'E1-PUR',   name: 'مصاريف المشتريات (م1)', group: 'G1', type: 'EXP', subType: 'MED', isDefault: true },
+      { code: 'E1-MNT',   name: 'مصاريف الصيانة (م1)', group: 'G1', type: 'EXP', subType: 'OPS', isDefault: true },
+      // Group 2 Expenses
+      { code: 'E2-DOC', name: 'مصاريف أطباء OPD', group: 'G2', type: 'EXP', subType: 'HR', isDefault: true },
+      { code: 'E2-SAL', name: 'مرتبات موظفي العيادات والإسعاف', group: 'G2', type: 'EXP', subType: 'HR', isDefault: true },
+      { code: 'E2-OPD', name: 'مصاريف المواد والأدوية OPD', group: 'G2', type: 'EXP', subType: 'MED', isDefault: true },
+      { code: 'E2-ER',  name: 'مصاريف المواد والأدوية ER', group: 'G2', type: 'EXP', subType: 'MED', isDefault: true },
+      { code: 'E2-LAB', name: 'مصاريف معمل التحاليل', group: 'G2', type: 'EXP', subType: 'MED', isDefault: true },
+      { code: 'E2-XRY', name: 'مصاريف قسم الأشعة', group: 'G2', type: 'EXP', subType: 'MED', isDefault: true },
+      { code: 'E2-PUR', name: 'مصاريف المشتريات (م2)', group: 'G2', type: 'EXP', subType: 'MED', isDefault: true },
+      { code: 'E2-MNT', name: 'مصاريف الصيانة (م2)', group: 'G2', type: 'EXP', subType: 'OPS', isDefault: true },
+      // Group 3 Shared Expenses
+      { code: 'E3-ADM', name: 'مرتبات الإدارة', group: 'G3', type: 'EXP', subType: 'HR', isDefault: true },
+      { code: 'E3-RNT', name: 'الإيجار', group: 'G3', type: 'EXP', subType: 'OPS', isDefault: true },
+      { code: 'E3-UTL', name: 'الخدمات والمرافق', group: 'G3', type: 'EXP', subType: 'OPS', isDefault: true },
+      { code: 'E3-TAX', name: 'الضرائب والضمان', group: 'G3', type: 'EXP', subType: 'OPS', isDefault: true },
+      { code: 'E3-OTH', name: 'مصاريف أخرى (م3)', group: 'G3', type: 'EXP', subType: 'OPS', isDefault: true }
+    ];
+
+    const DEFAULT_FINANCIAL_DATA = {
+      'Sep-2026': {
+        'R1-OR': { bank: 184836, cash: 162025 }, 'R1-ORM': { bank: 13458, cash: 11031 },
+        'R1-ICU': { bank: 0, cash: 0 }, 'R1-AMB': { bank: 1300, cash: 0 },
+        'R2-OPD': { bank: 78470, cash: 309910 }, 'R2-ER': { bank: 6980, cash: 60660 },
+        'R2-XRY': { bank: 6933, cash: 29685 }, 'R2-LAB': { bank: 13265, cash: 26574 },
+        'E1-DOC': { bank: 114180, cash: 93908 }, 'E1-ICUDR': { bank: 10980, cash: 0 },
+        'E1-SAL': { bank: 0, cash: 37000 }, 'E1-NUR': { bank: 0, cash: 0 },
+        'E1-ORM': { bank: 14600, cash: 0 }, 'E1-WRD': { bank: 18300, cash: 0 },
+        'E1-ICU': { bank: 0, cash: 0 }, 'E1-PUR': { bank: 22967, cash: 31189 },
+        'E1-MNT': { bank: 0, cash: 0 }, 'E2-DOC': { bank: 54252, cash: 269983 },
+        'E2-SAL': { bank: 0, cash: 46966 }, 'E2-OPD': { bank: 10211, cash: 0 },
+        'E2-ER': { bank: 24150, cash: 0 }, 'E2-LAB': { bank: 0, cash: 0 },
+        'E2-XRY': { bank: 0, cash: 0 }, 'E2-PUR': { bank: 16371, cash: 89137 },
+        'E2-MNT': { bank: 0, cash: 0 }, 'E3-ADM': { bank: 0, cash: 0 },
+        'E3-RNT': { bank: 0, cash: 15000 }, 'E3-UTL': { bank: 0, cash: 0 }
+      },
+      'Oct-2026': {
+        'R1-OR': { bank: 122969, cash: 229194 }, 'R1-ORM': { bank: 10214, cash: 21055 },
+        'R1-ICU': { bank: 31371, cash: 0 }, 'R1-AMB': { bank: 650, cash: 0 },
+        'R2-OPD': { bank: 57476, cash: 298750 }, 'R2-ER': { bank: 5389, cash: 75207 },
+        'R2-XRY': { bank: 6025, cash: 28835 }, 'R2-LAB': { bank: 11421, cash: 27799 },
+        'E1-DOC': { bank: 80791, cash: 125525 }, 'E1-ICUDR': { bank: 14060, cash: 0 },
+        'E1-SAL': { bank: 0, cash: 35665 }, 'E1-NUR': { bank: 0, cash: 0 },
+        'E1-ORM': { bank: 15581, cash: 0 }, 'E1-WRD': { bank: 17811, cash: 2533 },
+        'E1-ICU': { bank: 0, cash: 0 }, 'E1-PUR': { bank: 14708, cash: 10838 },
+        'E1-MNT': { bank: 0, cash: 1757 }, 'E2-DOC': { bank: 39594, cash: 241647 },
+        'E2-SAL': { bank: 0, cash: 34930 }, 'E2-OPD': { bank: 7376, cash: 0 },
+        'E2-ER': { bank: 21365, cash: 0 }, 'E2-LAB': { bank: 600, cash: 0 },
+        'E2-XRY': { bank: 6211, cash: 0 }, 'E2-PUR': { bank: 23300, cash: 24286 },
+        'E2-MNT': { bank: 0, cash: 0 }, 'E3-ADM': { bank: 0, cash: 27550 },
+        'E3-RNT': { bank: 0, cash: 15000 }, 'E3-UTL': { bank: 0, cash: 7270 }
+      },
+      'Nov-2026': {
+        'R1-OR': { bank: 133808, cash: 187378 }, 'R1-ORM': { bank: 8792, cash: 17370 },
+        'R1-ICU': { bank: 29960, cash: 0 }, 'R1-AMB': { bank: 0, cash: 0 },
+        'R2-OPD': { bank: 67826, cash: 319111 }, 'R2-ER': { bank: 5970, cash: 57490 },
+        'R2-XRY': { bank: 12791, cash: 48965 }, 'R2-LAB': { bank: 11026, cash: 24629 },
+        'E1-DOC': { bank: 93305, cash: 91300 }, 'E1-ICUDR': { bank: 16025, cash: 3560 },
+        'E1-SAL': { bank: 0, cash: 15275 }, 'E1-NUR': { bank: 0, cash: 22288 },
+        'E1-ORM': { bank: 20360, cash: 2500 }, 'E1-WRD': { bank: 14557, cash: 0 },
+        'E1-ICU': { bank: 0, cash: 0 }, 'E1-PUR': { bank: 16850, cash: 13460 },
+        'E1-MNT': { bank: 0, cash: 1325 }, 'E2-DOC': { bank: 65375, cash: 266283 },
+        'E2-SAL': { bank: 0, cash: 33580 }, 'E2-OPD': { bank: 7777, cash: 0 },
+        'E2-ER': { bank: 17988, cash: 0 }, 'E2-LAB': { bank: 5650, cash: 0 },
+        'E2-XRY': { bank: 11497, cash: 0 }, 'E2-PUR': { bank: 17915, cash: 37696 },
+        'E2-MNT': { bank: 0, cash: 0 }, 'E3-ADM': { bank: 0, cash: 27550 },
+        'E3-RNT': { bank: 0, cash: 15000 }, 'E3-UTL': { bank: 0, cash: 3550 }
+      }
+    };
+
+    const DEFAULT_SUMMARY_CONFIG = {
+      kpis: ['totalRev', 'totalExp', 'netProfit', 'profitMargin', 'liquidity', 'hrRatio', 'medRatio'],
+      sections: ['liquidityAlert', 'groupsTable', 'liquidityTable', 'selectedCodesTable', 'charts'],
+      selectedCodes: ['R1-OR', 'R2-OPD', 'E1-DOC', 'E2-DOC', 'E3-ADM', 'E3-RNT']
+    };
+
+    function createDefaultAdminUser() {
+      return { id: 'u_admin', name: 'المدير العام', pinHash: hashPin('1234'), role: 'admin', active: true, isDefault: true };
+    }
+
+    // =========================================================================
+    // 4. APPLICATION STATE & HELPERS
+    // =========================================================================
+    let categories = [];
+    let financialData = {};
+    let usersList = [];
+    let auditLogs = [];
+    let summaryConfig = JSON.parse(JSON.stringify(DEFAULT_SUMMARY_CONFIG));
+    let driveCfg = { clientId: '', folderId: '', scriptUrl: '' };
+    let currentUser = null;
+    let googleAccessToken = null;
+
+    let globalPeriodMode = 'monthly';
+    let pnlGroupFilter = 'ALL';
+    let compMode = 'quarter';
+    let editingMonth = 'Nov-2026';
+    const charts = {};
+
+    function fmtNum(n) {
+      return Math.round(Number(n) || 0).toLocaleString('en-US');
+    }
+    function fmtMoney(n) {
+      return `${fmtNum(n)} د.ل`;
+    }
+    function fmtPct(n) {
+      return `${(Number(n) || 0).toFixed(1)}%`;
+    }
+    function fmtMonthAr(mKey) {
+      if (!mKey) return '';
+      const [m, y] = mKey.split('-');
+      return `${MONTH_AR[m] || m} ${y || ''}`.trim();
+    }
+    function normalizeCode(raw) {
+      const c = String(raw || '').trim().toUpperCase();
+      if (c === 'E1-NURSE') return 'E1-NUR';
+      if (c === 'E2-XRAY') return 'E2-XRY';
+      return c;
+    }
+
+    function getSortedMonths() {
+      return Object.keys(financialData).sort((a, b) => {
+        const [mA, yA] = a.split('-');
+        const [mB, yB] = b.split('-');
+        if (Number(yA) !== Number(yB)) return Number(yA) - Number(yB);
+        return MONTH_ORDER.indexOf(mA) - MONTH_ORDER.indexOf(mB);
+      });
+    }
+
+    function ensureValidUsers() {
+      if (!Array.isArray(usersList) || usersList.length === 0) {
+        usersList = [createDefaultAdminUser()];
+        return;
+      }
+      const hasActiveAdmin = usersList.some(u => u && u.role === 'admin' && u.active && u.pinHash);
+      if (!hasActiveAdmin) {
+        usersList.unshift(createDefaultAdminUser());
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = safeStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          categories = Array.isArray(parsed.categories) && parsed.categories.length ? parsed.categories : JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+          financialData = parsed.financialData && Object.keys(parsed.financialData).length ? parsed.financialData : JSON.parse(JSON.stringify(DEFAULT_FINANCIAL_DATA));
+          usersList = Array.isArray(parsed.usersList) ? parsed.usersList : [createDefaultAdminUser()];
+          auditLogs = Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [];
+          summaryConfig = parsed.summaryConfig || JSON.parse(JSON.stringify(DEFAULT_SUMMARY_CONFIG));
+          driveCfg = parsed.driveCfg || { clientId: '', folderId: '', scriptUrl: '' };
+        } else {
+          categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+          financialData = JSON.parse(JSON.stringify(DEFAULT_FINANCIAL_DATA));
+          usersList = [createDefaultAdminUser()];
+          auditLogs = [];
+        }
+      } catch (e) {
+        categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+        financialData = JSON.parse(JSON.stringify(DEFAULT_FINANCIAL_DATA));
+        usersList = [createDefaultAdminUser()];
+        auditLogs = [];
+      }
+      ensureValidUsers();
+      const months = getSortedMonths();
+      editingMonth = months[months.length - 1] || 'Nov-2026';
+    }
+
+    function saveState() {
+      try {
+        safeStorage.setItem(STORAGE_KEY, JSON.stringify({
+          categories, financialData, usersList, auditLogs, summaryConfig, driveCfg
+        }));
+      } catch (e) {}
+    }
+
+    function logAudit(action, details) {
+      const now = new Date();
+      const time = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+      auditLogs.unshift({
+        time,
+        user: currentUser ? currentUser.name : 'النظام',
+        role: currentUser ? (ROLE_LABELS[currentUser.role] || currentUser.role) : 'النظام',
+        action,
+        details
+      });
+      if (auditLogs.length > 200) auditLogs.length = 200;
+      saveState();
+    }
+
+    // =========================================================================
+    // 5. TOAST & IN-APP MODALS (NO alert / confirm / prompt)
+    // =========================================================================
+    function showToast(msg, type = 'info') {
+      const c = document.getElementById('toastContainer');
+      if (!c) return;
+      const styles = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-800 text-white'
+      }[type] || 'bg-slate-800 text-white';
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs font-extrabold flex items-center gap-2 transition-all ${styles}`;
+      el.innerHTML = `<i class="fa-solid ${type==='success'?'fa-circle-check':type==='error'?'fa-circle-exclamation':'fa-circle-info'}"></i><span>${msg}</span>`;
+      c.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3200);
+    }
+
+    function showConfirm(title, message, onOk) {
+      const modal = document.getElementById('confirmModal');
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      const close = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); };
+      document.getElementById('confirmCancelBtn').onclick = close;
+      document.getElementById('confirmOkBtn').onclick = () => { close(); if (onOk) onOk(); };
+    }
+
+    function showInputModal(title, message, placeholder, onOk) {
+      const modal = document.getElementById('inputModal');
+      const field = document.getElementById('inputModalField');
+      document.getElementById('inputModalTitle').textContent = title;
+      document.getElementById('inputModalMessage').textContent = message;
+      field.value = '';
+      field.placeholder = placeholder || '';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      field.focus();
+      const close = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); };
+      document.getElementById('inputModalCancelBtn').onclick = close;
+      document.getElementById('inputModalOkBtn').onclick = () => { const v = field.value; close(); if (onOk) onOk(v); };
+    }
+
+    // =========================================================================
+    // 6. BULLETPROOF LOGIN & AUTHENTICATION SYSTEM
+    // =========================================================================
+    function populateLoginUsers() {
+      ensureValidUsers();
+      const sel = document.getElementById('loginUserSelect');
+      if (!sel) return;
+      sel.innerHTML = usersList.map(u =>
+        `<option value="${u.id}">${u.name} (${ROLE_LABELS[u.role] || u.role})${u.active ? '' : ' — موقوف'}</option>`
+      ).join('');
+      const admin = usersList.find(u => u.role === 'admin' && u.active);
+      if (admin) sel.value = admin.id;
+    }
+
+    function togglePinVisibility() {
+      const inp = document.getElementById('loginPinInput');
+      const icon = document.getElementById('pinEyeIcon');
+      if (!inp) return;
+      if (inp.type === 'password') {
+        inp.type = 'text';
+        if (icon) icon.className = 'fa-solid fa-eye-slash';
+      } else {
+        inp.type = 'password';
+        if (icon) icon.className = 'fa-solid fa-eye';
+      }
+    }
+
+    function completeLogin(user) {
+      currentUser = user;
+      // 1. Hide login overlay IMMEDIATELY before rendering anything
+      const overlay = document.getElementById('loginOverlay');
+      if (overlay) overlay.style.display = 'none';
+
+      // 2. Update header badges
+      const uName = document.getElementById('headerUserName');
+      const uRole = document.getElementById('headerUserRoleBadge');
+      if (uName) uName.textContent = user.name;
+      if (uRole) uRole.textContent = ROLE_LABELS[user.role] || user.role;
+
+      // 3. Apply role-based UI visibility safely
+      try {
+        const isAdmin = user.role === 'admin';
+        const isViewer = user.role === 'viewer';
+        const tabUsers = document.getElementById('tab-users');
+        if (tabUsers) tabUsers.classList.toggle('hidden', !isAdmin);
+        const btnDel = document.getElementById('btnDeleteMonth');
+        if (btnDel) btnDel.classList.toggle('hidden', isViewer);
+        const addCat = document.getElementById('addCatBox');
+        if (addCat) addCat.classList.toggle('hidden', isViewer);
+      } catch (e) {}
+
+      // 4. Log audit & render all views inside try/catch so errors never block entry
+      try { logAudit('تسجيل دخول', `دخول المستخدم (${user.name})`); } catch (e) {}
+      try { refreshAllViews(); } catch (e) { console.error('Render warning:', e); }
+      showToast(`مرحباً بك، ${user.name}`, 'success');
+    }
+
+    function attemptLogin() {
+      const errBox = document.getElementById('loginErrorMsg');
+      const errTxt = document.getElementById('loginErrorText');
+      const infoBox = document.getElementById('loginInfoMsg');
+      if (errBox) errBox.classList.add('hidden');
+      if (infoBox) infoBox.classList.add('hidden');
+
+      const uid = document.getElementById('loginUserSelect')?.value;
+      const rawPin = document.getElementById('loginPinInput')?.value || '';
+      const cleanPin = normalizeDigits(rawPin);
+      const user = usersList.find(u => u.id === uid);
+
+      if (!user) {
+        if (errTxt) errTxt.textContent = 'لم يتم العثور على الحساب المختار.';
+        if (errBox) errBox.classList.remove('hidden');
+        return;
+      }
+      if (!user.active) {
+        if (errTxt) errTxt.textContent = 'هذا الحساب موقوف حالياً. تواصل مع مدير النظام.';
+        if (errBox) errBox.classList.remove('hidden');
+        return;
+      }
+      if (!cleanPin || hashPin(cleanPin) !== user.pinHash) {
+        if (errTxt) errTxt.textContent = 'الرقم السري غير صحيح. (الافتراضي للمدير العام: 1234)';
+        if (errBox) errBox.classList.remove('hidden');
+        return;
+      }
+
+      document.getElementById('loginPinInput').value = '';
+      completeLogin(user);
+    }
+
+    function quickAdminLoginNow() {
+      ensureValidUsers();
+      let admin = usersList.find(u => u.role === 'admin' && u.active);
+      if (!admin) {
+        admin = createDefaultAdminUser();
+        usersList.unshift(admin);
+        saveState();
+      }
+      document.getElementById('loginPinInput').value = '';
+      completeLogin(admin);
+    }
+
+    function emergencyResetAdminAuth() {
+      usersList = [createDefaultAdminUser()];
+      saveState();
+      populateLoginUsers();
+      const errBox = document.getElementById('loginErrorMsg');
+      const infoBox = document.getElementById('loginInfoMsg');
+      const infoTxt = document.getElementById('loginInfoText');
+      if (errBox) errBox.classList.add('hidden');
+      if (infoTxt) infoTxt.textContent = 'تمت إعادة ضبط حساب المدير العام بنجاح. الرقم السري الآن: 1234';
+      if (infoBox) infoBox.classList.remove('hidden');
+      const inp = document.getElementById('loginPinInput');
+      if (inp) { inp.value = '1234'; inp.focus(); }
+    }
+
+    function lockSystem() {
+      if (currentUser) {
+        try { logAudit('تسجيل خروج', `قفل النظام بواسطة (${currentUser.name})`); } catch (e) {}
+      }
+      currentUser = null;
+      populateLoginUsers();
+      const inp = document.getElementById('loginPinInput');
+      if (inp) inp.value = '';
+      const errBox = document.getElementById('loginErrorMsg');
+      if (errBox) errBox.classList.add('hidden');
+      const overlay = document.getElementById('loginOverlay');
+      if (overlay) overlay.style.display = 'flex';
+    }
+
+    // =========================================================================
+    // 7. FINANCIAL COMPUTATION ENGINE
+    // =========================================================================
+    function getGlobalDescriptor() {
+      if (globalPeriodMode === 'monthly') {
+        const m = document.getElementById('globalMonthSelect')?.value || getSortedMonths()[0];
+        return { type: 'month', month: m };
+      }
+      if (globalPeriodMode === 'quarterly') {
+        return {
+          type: 'quarter',
+          year: document.getElementById('globalQuarterYear')?.value || '2026',
+          quarter: document.getElementById('globalQuarterSelect')?.value || 'Q4'
+        };
+      }
+      return { type: 'all', mode: document.getElementById('globalAllSelect')?.value || 'ALL_SUM' };
+    }
+
+    function resolvePeriod(desc) {
+      const allMonths = getSortedMonths();
+      if (desc.type === 'month') {
+        return { months: desc.month && financialData[desc.month] ? [desc.month] : [], title: fmtMonthAr(desc.month), isAvg: false, expectedCount: 1 };
+      }
+      if (desc.type === 'quarter') {
+        const qList = (QUARTER_MONTHS[desc.quarter] || []).map(m => `${m}-${desc.year}`);
+        const present = qList.filter(k => Boolean(financialData[k]));
+        return { months: present, title: `${desc.quarter} — ${desc.year}`, isAvg: false, expectedCount: 3 };
+      }
+      if (desc.mode === 'YEAR_2026') {
+        const present = allMonths.filter(k => k.endsWith('-2026'));
+        return { months: present, title: 'إجمالي سنة 2026', isAvg: false, expectedCount: 12 };
+      }
+      if (desc.mode === 'YEAR_2027') {
+        const present = allMonths.filter(k => k.endsWith('-2027'));
+        return { months: present, title: 'إجمالي سنة 2027', isAvg: false, expectedCount: 12 };
+      }
+      if (desc.mode === 'ALL_AVG') {
+        return { months: allMonths, title: 'المتوسط الشهري العام', isAvg: true, expectedCount: allMonths.length };
+      }
+      return { months: allMonths, title: 'إجمالي كافة الأشهر المسجلة', isAvg: false, expectedCount: allMonths.length };
+    }
+
+    function computeMetrics(desc) {
+      const res = resolvePeriod(desc);
+      const mCount = res.months.length;
+      const div = res.isAvg && mCount > 0 ? mCount : 1;
+      const ds = {};
+
+      categories.forEach(c => { ds[c.code] = { bank: 0, cash: 0, total: 0 }; });
+      res.months.forEach(mKey => {
+        const md = financialData[mKey] || {};
+        Object.keys(md).forEach(rawCode => {
+          const code = normalizeCode(rawCode);
+          if (!ds[code]) ds[code] = { bank: 0, cash: 0, total: 0 };
+          const b = Number(md[rawCode].bank) || 0;
+          const ca = Number(md[rawCode].cash) || 0;
+          ds[code].bank += b;
+          ds[code].cash += ca;
+          ds[code].total += (b + ca);
+        });
+      });
+
+      if (div > 1) {
+        Object.keys(ds).forEach(k => {
+          ds[k].bank /= div;
+          ds[k].cash /= div;
+          ds[k].total /= div;
+        });
+      }
+
+      let g1Rev = 0, g2Rev = 0, g1Exp = 0, g2Exp = 0, g3Exp = 0;
+      let revBank = 0, revCash = 0, expBank = 0, expCash = 0;
+      let hrTotal = 0, medTotal = 0;
+
+      categories.forEach(c => {
+        const v = ds[c.code] || { bank: 0, cash: 0, total: 0 };
+        if (c.type === 'REV') {
+          revBank += v.bank; revCash += v.cash;
+          if (c.group === 'G1') g1Rev += v.total;
+          else if (c.group === 'G2') g2Rev += v.total;
+        } else {
+          expBank += v.bank; expCash += v.cash;
+          if (c.group === 'G1') g1Exp += v.total;
+          else if (c.group === 'G2') g2Exp += v.total;
+          else if (c.group === 'G3') g3Exp += v.total;
+          if (c.subType === 'HR') hrTotal += v.total;
+          if (c.subType === 'MED') medTotal += v.total;
+        }
+      });
+
+      const totalRev = g1Rev + g2Rev;
+      const totalExp = g1Exp + g2Exp + g3Exp;
+      const netProfit = totalRev - totalExp;
+      const margin = totalRev > 0 ? (netProfit / totalRev) * 100 : 0;
+      const netBank = revBank - expBank;
+      const netCash = revCash - expCash;
+      const g1Net50 = (g1Rev - g1Exp) - (g3Exp * 0.5);
+      const g2Net50 = (g2Rev - g2Exp) - (g3Exp * 0.5);
+
+      const avgDiv = mCount > 0 ? mCount : 1;
+      return {
+        res, mCount, ds,
+        g1Rev, g2Rev, g1Exp, g2Exp, g3Exp,
+        totalRev, totalExp, netProfit, margin,
+        revBank, revCash, expBank, expCash, netBank, netCash,
+        g1Net50, g2Net50, hrTotal, medTotal,
+        avgRev: res.isAvg ? totalRev : totalRev / avgDiv,
+        avgExp: res.isAvg ? totalExp : totalExp / avgDiv,
+        avgNet: res.isAvg ? netProfit : netProfit / avgDiv
+      };
+    }
+
+    // =========================================================================
+    // 8. TAB 1: EXECUTIVE DASHBOARD & SUMMARY CUSTOMIZER
+    // =========================================================================
+    function setGlobalPeriodMode(mode) {
+      globalPeriodMode = mode;
+      ['monthly', 'quarterly', 'all'].forEach(m => {
+        const btn = document.getElementById(`gMode-${m}`);
+        const pick = document.getElementById(`gPicker-${m}`);
+        if (btn) btn.className = m === mode ? 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-xs transition' : 'px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600 hover:text-slate-900 transition';
+        if (pick) pick.classList.toggle('hidden', m !== mode);
+      });
+      renderDashboard();
+      renderPnL();
+    }
+
+    function toggleSummaryCustomizer() {
+      document.getElementById('summaryCustomizerPanel')?.classList.toggle('hidden');
+    }
+
+    function renderCustomizerUI() {
+      document.querySelectorAll('.cfg-kpi').forEach(cb => { cb.checked = summaryConfig.kpis.includes(cb.value); });
+      document.querySelectorAll('.cfg-sec').forEach(cb => { cb.checked = summaryConfig.sections.includes(cb.value); });
+      const list = document.getElementById('customCodesList');
+      if (list) {
+        list.innerHTML = categories.map(c => `
+          <label class="flex items-center gap-2 cursor-pointer text-[11px] hover:bg-white px-1.5 py-0.5 rounded">
+            <input type="checkbox" class="cfg-code accent-teal-600" value="${c.code}" ${summaryConfig.selectedCodes.includes(c.code) ? 'checked' : ''} onchange="saveSummaryConfig()" />
+            <span class="font-mono font-bold text-slate-600">${c.code}</span>
+            <span class="truncate text-slate-700">${c.name}</span>
+          </label>`).join('');
+      }
+    }
+
+    function saveSummaryConfig() {
+      summaryConfig.kpis = Array.from(document.querySelectorAll('.cfg-kpi:checked')).map(x => x.value);
+      summaryConfig.sections = Array.from(document.querySelectorAll('.cfg-sec:checked')).map(x => x.value);
+      summaryConfig.selectedCodes = Array.from(document.querySelectorAll('.cfg-code:checked')).map(x => x.value);
+      saveState();
+      renderDashboard();
+    }
+
+    function applySummaryPreset(preset) {
+      if (preset === 'all') {
+        summaryConfig.kpis = ['totalRev', 'totalExp', 'netProfit', 'profitMargin', 'liquidity', 'hrRatio', 'medRatio'];
+        summaryConfig.sections = ['liquidityAlert', 'groupsTable', 'liquidityTable', 'selectedCodesTable', 'charts'];
+      } else if (preset === 'exec') {
+        summaryConfig.kpis = ['totalRev', 'totalExp', 'netProfit', 'profitMargin'];
+        summaryConfig.sections = ['groupsTable', 'charts'];
+      } else if (preset === 'liquidity') {
+        summaryConfig.kpis = ['totalRev', 'totalExp', 'liquidity'];
+        summaryConfig.sections = ['liquidityAlert', 'liquidityTable', 'charts'];
+      }
+      saveState();
+      renderCustomizerUI();
+      renderDashboard();
+    }
+
+    function toggleAllCustomCodes() {
+      const all = Array.from(document.querySelectorAll('.cfg-code'));
+      const anyUnchecked = all.some(x => !x.checked);
+      all.forEach(x => { x.checked = anyUnchecked; });
+      saveSummaryConfig();
+    }
+
+    function renderDashboard() {
+      const desc = getGlobalDescriptor();
+      const m = computeMetrics(desc);
+
+      const badge = document.getElementById('activePeriodBadge');
+      if (badge) badge.textContent = `${m.res.title} (${m.mCount} ${m.mCount === 1 ? 'شهر' : 'أشهر'})`;
+
+      // Quarter / Multi-Month Banner
+      const qBanner = document.getElementById('quarterSummaryBanner');
+      if (qBanner) {
+        if (desc.type === 'quarter' || (desc.type === 'all' && !m.res.isAvg)) {
+          qBanner.classList.remove('hidden');
+          document.getElementById('qBannerTitle').textContent = `ملخص الفترة: ${m.res.title}`;
+          document.getElementById('qBannerSub').textContent = m.mCount > 0 ? `الأشهر المسجلة: ${m.res.months.map(fmtMonthAr).join(' ، ')}` : 'لا توجد بيانات مسجلة لهذه الفترة.';
+          document.getElementById('qAvgRev').textContent = fmtMoney(m.avgRev);
+          document.getElementById('qAvgExp').textContent = fmtMoney(m.avgExp);
+          document.getElementById('qAvgProfit').textContent = fmtMoney(m.avgNet);
+          const warn = document.getElementById('qIncompleteWarn');
+          if (desc.type === 'quarter' && m.mCount < 3) {
+            warn.classList.remove('hidden');
+            document.getElementById('qIncompleteWarnText').textContent = `ربع غير مكتمل (${m.mCount} من 3 أشهر)`;
+          } else {
+            warn.classList.add('hidden');
+          }
+        } else {
+          qBanner.classList.add('hidden');
+        }
+      }
+
+      // Apply Customizer Visibility
+      document.querySelectorAll('.kpi-card').forEach(card => {
+        card.classList.toggle('hidden', !summaryConfig.kpis.includes(card.dataset.kpi));
+      });
+      ['groupsTable', 'liquidityTable', 'selectedCodesTable', 'charts'].forEach(sec => {
+        const el = document.getElementById(`sec-${sec}`);
+        if (el) el.classList.toggle('hidden', !summaryConfig.sections.includes(sec));
+      });
+
+      // Bank Deficit Alert
+      const alertBox = document.getElementById('sec-liquidityAlert');
+      if (alertBox) {
+        const showAlert = summaryConfig.sections.includes('liquidityAlert') && m.netBank < 0;
+        alertBox.classList.toggle('hidden', !showAlert);
+        if (showAlert) {
+          document.getElementById('bankAlertText').textContent = `يوجد عجز في التدفق المصرفي بقيمة (${fmtMoney(Math.abs(m.netBank))}) مقابل فائض في الكاش بقيمة (${fmtMoney(m.netCash)}). يُنصح بإيداع جزء من السيولة النقدية في الحساب المصرفي لتغطية الموردين.`;
+        }
+      }
+
+      // KPIs
+      document.getElementById('kpiRev').textContent = fmtMoney(m.totalRev);
+      document.getElementById('kpiRevSub').innerHTML = `<span>مصرفي: <b>${fmtNum(m.revBank)}</b></span><span>كاش: <b>${fmtNum(m.revCash)}</b></span>`;
+      document.getElementById('kpiExp').textContent = fmtMoney(m.totalExp);
+      document.getElementById('kpiExpSub').innerHTML = `<span>مصرفي: <b>${fmtNum(m.expBank)}</b></span><span>كاش: <b>${fmtNum(m.expCash)}</b></span>`;
+      const kp = document.getElementById('kpiProfit');
+      kp.textContent = fmtMoney(m.netProfit);
+      kp.className = `text-2xl font-extrabold mt-1.5 num-tabular ${m.netProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'}`;
+      document.getElementById('kpiG1Net').textContent = fmtNum(m.g1Net50);
+      document.getElementById('kpiG2Net').textContent = fmtNum(m.g2Net50);
+
+      document.getElementById('kpiMargin').textContent = fmtPct(m.margin);
+      const mb = document.getElementById('kpiMarginBadge');
+      if (m.margin >= 15) { mb.textContent = 'ممتاز'; mb.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800'; }
+      else if (m.margin >= 5) { mb.textContent = 'جيد'; mb.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800'; }
+      else { mb.textContent = 'منخفض'; mb.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800'; }
+
+      document.getElementById('kpiCash').textContent = fmtMoney(m.netCash);
+      document.getElementById('kpiBank').textContent = fmtMoney(m.netBank);
+      const hrPct = m.totalRev > 0 ? (m.hrTotal / m.totalRev) * 100 : 0;
+      const medPct = m.totalRev > 0 ? (m.medTotal / m.totalRev) * 100 : 0;
+      document.getElementById('kpiHrPct').textContent = fmtPct(hrPct);
+      document.getElementById('kpiHrVal').textContent = `إجمالي الأطباء والمرتبات: ${fmtMoney(m.hrTotal)}`;
+      document.getElementById('kpiMedPct').textContent = fmtPct(medPct);
+      document.getElementById('kpiMedVal').textContent = `إجمالي الأدوية والمشتريات: ${fmtMoney(m.medTotal)}`;
+
+      // Groups Table
+      document.getElementById('dashGroupsBody').innerHTML = `
+        <tr class="hover:bg-slate-50"><td class="py-2.5 px-4 font-bold text-sky-900">المجموعة 1 (العمليات والعناية)</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(m.g1Rev)}</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(m.g1Exp)}</td><td class="py-2.5 px-4 text-left font-extrabold num-tabular ${m.g1Net50>=0?'text-emerald-700':'text-rose-700'}">${fmtNum(m.g1Net50)}</td></tr>
+        <tr class="hover:bg-slate-50"><td class="py-2.5 px-4 font-bold text-teal-900">المجموعة 2 (العيادات والإسعاف)</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(m.g2Rev)}</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(m.g2Exp)}</td><td class="py-2.5 px-4 text-left font-extrabold num-tabular ${m.g2Net50>=0?'text-emerald-700':'text-rose-700'}">${fmtNum(m.g2Net50)}</td></tr>
+        <tr class="hover:bg-slate-50 bg-amber-50/40"><td class="py-2.5 px-4 font-bold text-amber-900">المجموعة 3 (المشتركة)</td><td class="py-2.5 px-4 text-left num-tabular">0</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(m.g3Exp)}</td><td class="py-2.5 px-4 text-left text-xs text-slate-500">موزّعة 50/50</td></tr>
+        <tr class="bg-slate-900 text-white font-extrabold"><td class="py-2.5 px-4">الإجمالي العام</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(m.totalRev)}</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(m.totalExp)}</td><td class="py-2.5 px-4 text-left num-tabular ${m.netProfit>=0?'text-emerald-400':'text-rose-400'}">${fmtMoney(m.netProfit)}</td></tr>`;
+
+      // Liquidity Table
+      document.getElementById('dashLiquidityBody').innerHTML = `
+        <tr class="hover:bg-slate-50"><td class="py-2.5 px-4 font-bold text-indigo-800">الخدمات المصرفية (Bank)</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(m.revBank)}</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(m.expBank)}</td><td class="py-2.5 px-4 text-left font-extrabold num-tabular ${m.netBank>=0?'text-emerald-700':'text-rose-700'}">${fmtMoney(m.netBank)}</td></tr>
+        <tr class="hover:bg-slate-50"><td class="py-2.5 px-4 font-bold text-amber-800">النقدية / الكاش (Cash)</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(m.revCash)}</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(m.expCash)}</td><td class="py-2.5 px-4 text-left font-extrabold num-tabular ${m.netCash>=0?'text-emerald-700':'text-rose-700'}">${fmtMoney(m.netCash)}</td></tr>
+        <tr class="bg-slate-900 text-white font-extrabold"><td class="py-2.5 px-4">الإجمالي الموحّد</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(m.totalRev)}</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(m.totalExp)}</td><td class="py-2.5 px-4 text-left num-tabular ${m.netProfit>=0?'text-emerald-400':'text-rose-400'}">${fmtMoney(m.netProfit)}</td></tr>`;
+
+      // Selected Codes Table
+      const selCats = categories.filter(c => summaryConfig.selectedCodes.includes(c.code));
+      document.getElementById('selCodesBadge').textContent = `${selCats.length} بنود`;
+      document.getElementById('dashSelectedCodesBody').innerHTML = selCats.length ? selCats.map(c => {
+        const v = m.ds[c.code] || { bank: 0, cash: 0, total: 0 };
+        return `<tr class="hover:bg-slate-50"><td class="py-2 px-4 font-mono text-xs font-bold">${c.code}</td><td class="py-2 px-4 font-semibold">${c.name}</td><td class="py-2 px-4 text-xs">${c.type==='REV'?'<span class="px-2 py-0.5 rounded bg-sky-50 text-sky-700 font-bold">إيراد</span>':'<span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-bold">مصروف</span>'}</td><td class="py-2 px-4 text-left num-tabular">${fmtNum(v.bank)}</td><td class="py-2 px-4 text-left num-tabular">${fmtNum(v.cash)}</td><td class="py-2 px-4 text-left font-bold num-tabular">${fmtMoney(v.total)}</td></tr>`;
+      }).join('') : `<tr><td colspan="6" class="py-4 text-center text-slate-400">لم يتم اختيار بنود للعرض</td></tr>`;
+
+      // Render 4 Charts Safely
+      renderDashboardCharts(m);
+    }
+
+    function renderDashboardCharts(m) {
+      if (typeof Chart === 'undefined' || !summaryConfig.sections.includes('charts')) return;
+      try {
+        const months = getSortedMonths();
+        const trendData = months.map(mk => computeMetrics({ type: 'month', month: mk }));
+
+        if (charts.trend) charts.trend.destroy();
+        charts.trend = new Chart(document.getElementById('chartTrend'), {
+          type: 'bar',
+          data: {
+            labels: months.map(fmtMonthAr),
+            datasets: [
+              { label: 'الإيرادات', data: trendData.map(x => x.totalRev), backgroundColor: '#0284c7', borderRadius: 6 },
+              { label: 'المصاريف', data: trendData.map(x => x.totalExp), backgroundColor: '#e11d48', borderRadius: 6 },
+              { label: 'صافي الربح', data: trendData.map(x => x.netProfit), type: 'line', borderColor: '#10b981', backgroundColor: '#10b981', borderWidth: 3, tension: 0.3 }
+            ]
+          },
+          options: { responsive: true, maintainAspectRatio: false }
+        });
+
+        const revCats = categories.filter(c => c.type === 'REV' && (m.ds[c.code]?.total || 0) > 0);
+        if (charts.revMix) charts.revMix.destroy();
+        charts.revMix = new Chart(document.getElementById('chartRevMix'), {
+          type: 'doughnut',
+          data: {
+            labels: revCats.map(c => c.name),
+            datasets: [{ data: revCats.map(c => m.ds[c.code].total), backgroundColor: ['#0284c7', '#0d9488', '#6366f1', '#f59e0b', '#10b981', '#ec4899', '#8b5cf6', '#14b8a6'] }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' } } }
+        });
+
+        if (charts.cashBank) charts.cashBank.destroy();
+        charts.cashBank = new Chart(document.getElementById('chartCashBank'), {
+          type: 'bar',
+          data: {
+            labels: ['المقبوضات (إيراد)', 'المدفوعات (مصروف)', 'صافي التدفق'],
+            datasets: [
+              { label: 'مصرفي (Bank)', data: [m.revBank, m.expBank, m.netBank], backgroundColor: '#4f46e5', borderRadius: 6 },
+              { label: 'كاش (Cash)', data: [m.revCash, m.expCash, m.netCash], backgroundColor: '#f59e0b', borderRadius: 6 }
+            ]
+          },
+          options: { responsive: true, maintainAspectRatio: false }
+        });
+
+        const opsOther = Math.max(0, m.totalExp - m.hrTotal - m.medTotal);
+        if (charts.expStruct) charts.expStruct.destroy();
+        charts.expStruct = new Chart(document.getElementById('chartExpStruct'), {
+          type: 'pie',
+          data: {
+            labels: ['الأطباء والموارد البشرية', 'الأدوية والمواد والمشتريات', 'الإيجار والخدمات والصيانة'],
+            datasets: [{ data: [m.hrTotal, m.medTotal, opsOther], backgroundColor: ['#6366f1', '#f59e0b', '#64748b'] }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' } } }
+        });
+      } catch (e) {
+        console.warn('Chart rendering skipped:', e);
+      }
+    }
+
+    // =========================================================================
+    // 9. TAB 2: GROUP-CLASSIFIED DETAILED P&L STATEMENT (UNIFIED TOTALS)
+    // =========================================================================
+    function setPnlGroupFilter(g) {
+      pnlGroupFilter = g;
+      ['ALL', 'G1', 'G2', 'G3'].forEach(key => {
+        const btn = document.getElementById(`pnlFilter-${key}`);
+        if (btn) {
+          btn.className = key === g
+            ? 'px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-teal-600 text-white shadow-xs transition'
+            : 'px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+        }
+      });
+      renderPnL();
+    }
+
+    function renderPnL() {
+      const m = computeMetrics(getGlobalDescriptor());
+      const alloc = document.getElementById('allocMethodSelect')?.value || 'equal';
+      const filterLabels = {
+        ALL: 'عرض الكل — الإجمالي العام الموحّد للمستشفى',
+        G1: 'المجموعة الأولى — العمليات والعناية والإيواء',
+        G2: 'المجموعة الثانية — العيادات والإسعاف والأشعة والمعمل',
+        G3: 'المجموعة الثالثة — المصاريف المشتركة والعمومية'
+      };
+      document.getElementById('pnlPeriodSubtitle').textContent = `الفترة المعروضة: ${m.res.title} • النطاق: ${filterLabels[pnlGroupFilter]}`;
+
+      const w1 = alloc === 'revenue' && m.totalRev > 0 ? m.g1Rev / m.totalRev : 0.5;
+      const w2 = 1 - w1;
+
+      const sumItems = (list) => list.reduce((acc, c) => {
+        const v = m.ds[c.code] || { bank: 0, cash: 0, total: 0 };
+        acc.bank += v.bank; acc.cash += v.cash; acc.total += v.total;
+        return acc;
+      }, { bank: 0, cash: 0, total: 0 });
+
+      const g1Revs = categories.filter(c => c.group === 'G1' && c.type === 'REV');
+      const g1Exps = categories.filter(c => c.group === 'G1' && c.type === 'EXP');
+      const g2Revs = categories.filter(c => c.group === 'G2' && c.type === 'REV');
+      const g2Exps = categories.filter(c => c.group === 'G2' && c.type === 'EXP');
+      const g3Exps = categories.filter(c => c.group === 'G3' && c.type === 'EXP');
+
+      const g1RevT = sumItems(g1Revs), g1ExpT = sumItems(g1Exps);
+      const g2RevT = sumItems(g2Revs), g2ExpT = sumItems(g2Exps);
+      const g3ExpT = sumItems(g3Exps);
+
+      const allRevBank = g1RevT.bank + g2RevT.bank;
+      const allRevCash = g1RevT.cash + g2RevT.cash;
+      const allRevTot  = g1RevT.total + g2RevT.total;
+
+      const directExpBank = g1ExpT.bank + g2ExpT.bank;
+      const directExpCash = g1ExpT.cash + g2ExpT.cash;
+      const directExpTot  = g1ExpT.total + g2ExpT.total;
+
+      const contribBank = allRevBank - directExpBank;
+      const contribCash = allRevCash - directExpCash;
+      const contribTot  = allRevTot - directExpTot;
+
+      const allExpBank = directExpBank + g3ExpT.bank;
+      const allExpCash = directExpCash + g3ExpT.cash;
+      const allExpTot  = directExpTot + g3ExpT.total;
+
+      const allNetBank = allRevBank - allExpBank;
+      const allNetCash = allRevCash - allExpCash;
+      const allNetTot  = allRevTot - allExpTot;
+      const allMargin  = allRevTot > 0 ? (allNetTot / allRevTot) * 100 : 0;
+
+      const kpiCard = (title, valStr, subHtml, borderCls, valCls = 'text-slate-900', icon = 'fa-chart-line') => `
+        <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200 border-r-4 ${borderCls} print-card">
+          <div class="flex justify-between items-start"><span class="text-xs font-bold text-slate-500">${title}</span><i class="fa-solid ${icon} text-slate-400"></i></div>
+          <div class="text-xl sm:text-2xl font-extrabold mt-1.5 num-tabular ${valCls}">${valStr}</div>
+          <div class="flex justify-between text-[11px] text-slate-500 mt-2 pt-2 border-t border-slate-100">${subHtml}</div>
+        </div>`;
+
+      let kpiHtml = '';
+      if (pnlGroupFilter === 'ALL') {
+        kpiHtml =
+          kpiCard('إجمالي الإيرادات الكلي (م1 + م2)', fmtMoney(allRevTot), `<span>مصرفي: <b class="num-tabular">${fmtNum(allRevBank)}</b></span><span>كاش: <b class="num-tabular">${fmtNum(allRevCash)}</b></span>`, 'border-r-sky-600', 'text-sky-900', 'fa-arrow-trend-up') +
+          kpiCard('إجمالي المصاريف الكلي (م1 + م2 + م3)', fmtMoney(allExpTot), `<span>مصرفي: <b class="num-tabular">${fmtNum(allExpBank)}</b></span><span>كاش: <b class="num-tabular">${fmtNum(allExpCash)}</b></span>`, 'border-r-rose-600', 'text-rose-800', 'fa-arrow-trend-down') +
+          kpiCard('صافي الربح الكلي للمستشفى', fmtMoney(allNetTot), `<span>مصرفي: <b class="num-tabular">${fmtNum(allNetBank)}</b></span><span>كاش: <b class="num-tabular">${fmtNum(allNetCash)}</b></span>`, 'border-r-emerald-600', allNetTot >= 0 ? 'text-emerald-700' : 'text-rose-700', 'fa-coins') +
+          kpiCard('هامش صافي الربح الكلي %', fmtPct(allMargin), `<span>هامش المساهمة: <b class="num-tabular">${fmtPct(allRevTot > 0 ? (contribTot / allRevTot) * 100 : 0)}</b></span><span>م3: <b class="num-tabular">${fmtPct(allRevTot > 0 ? (g3ExpT.total / allRevTot) * 100 : 0)}</b></span>`, 'border-r-teal-600', 'text-teal-700', 'fa-percent');
+      } else if (pnlGroupFilter === 'G1' || pnlGroupFilter === 'G2') {
+        const isG1 = pnlGroupFilter === 'G1';
+        const rT = isG1 ? g1RevT : g2RevT;
+        const eT = isG1 ? g1ExpT : g2ExpT;
+        const w = isG1 ? w1 : w2;
+        const totExpB = eT.bank + g3ExpT.bank * w;
+        const totExpC = eT.cash + g3ExpT.cash * w;
+        const totExpG = eT.total + g3ExpT.total * w;
+        const netB = rT.bank - totExpB;
+        const netC = rT.cash - totExpC;
+        const netG = rT.total - totExpG;
+        const margG = rT.total > 0 ? (netG / rT.total) * 100 : 0;
+        const lbl = isG1 ? 'المجموعة 1' : 'المجموعة 2';
+        kpiHtml =
+          kpiCard(`إجمالي إيرادات ${lbl}`, fmtMoney(rT.total), `<span>مصرفي: <b class="num-tabular">${fmtNum(rT.bank)}</b></span><span>كاش: <b class="num-tabular">${fmtNum(rT.cash)}</b></span>`, 'border-r-sky-600', 'text-sky-900', 'fa-arrow-trend-up') +
+          kpiCard(`إجمالي مصاريف ${lbl} (شامل م3)`, fmtMoney(totExpG), `<span>مباشرة: <b class="num-tabular">${fmtNum(eT.total)}</b></span><span>حصة م3: <b class="num-tabular">${fmtNum(g3ExpT.total * w)}</b></span>`, 'border-r-rose-600', 'text-rose-800', 'fa-arrow-trend-down') +
+          kpiCard(`صافي ربح ${lbl} النهائي`, fmtMoney(netG), `<span>مصرفي: <b class="num-tabular">${fmtNum(netB)}</b></span><span>كاش: <b class="num-tabular">${fmtNum(netC)}</b></span>`, 'border-r-emerald-600', netG >= 0 ? 'text-emerald-700' : 'text-rose-700', 'fa-coins') +
+          kpiCard(`هامش ربح ${lbl} %`, fmtPct(margG), `<span>المباشر: <b class="num-tabular">${fmtPct(rT.total > 0 ? ((rT.total - eT.total) / rT.total) * 100 : 0)}</b></span><span>حصة م3: <b>${(w * 100).toFixed(1)}%</b></span>`, 'border-r-teal-600', 'text-teal-700', 'fa-percent');
+      } else {
+        kpiHtml =
+          kpiCard('إجمالي المصاريف المشتركة (م3)', fmtMoney(g3ExpT.total), `<span>مصرفي: <b class="num-tabular">${fmtNum(g3ExpT.bank)}</b></span><span>كاش: <b class="num-tabular">${fmtNum(g3ExpT.cash)}</b></span>`, 'border-r-amber-500', 'text-amber-800', 'fa-building') +
+          kpiCard('نسبة م3 من إيراد المستشفى', fmtPct(allRevTot > 0 ? (g3ExpT.total / allRevTot) * 100 : 0), `<span>إجمالي الإيراد: <b class="num-tabular">${fmtNum(allRevTot)}</b></span><span>بنود م3: <b>${g3Exps.length}</b></span>`, 'border-r-slate-600', 'text-slate-800', 'fa-percent') +
+          kpiCard(`حصة المجموعة 1 (${(w1 * 100).toFixed(1)}%)`, fmtMoney(g3ExpT.total * w1), `<span>مصرفي: <b class="num-tabular">${fmtNum(g3ExpT.bank * w1)}</b></span><span>كاش: <b class="num-tabular">${fmtNum(g3ExpT.cash * w1)}</b></span>`, 'border-r-sky-600', 'text-sky-800', 'fa-hospital') +
+          kpiCard(`حصة المجموعة 2 (${(w2 * 100).toFixed(1)}%)`, fmtMoney(g3ExpT.total * w2), `<span>مصرفي: <b class="num-tabular">${fmtNum(g3ExpT.bank * w2)}</b></span><span>كاش: <b class="num-tabular">${fmtNum(g3ExpT.cash * w2)}</b></span>`, 'border-r-teal-600', 'text-teal-800', 'fa-stethoscope');
+      }
+      document.getElementById('pnlDynamicKpis').innerHTML = kpiHtml;
+
+      const buildGroupCard = (cfg) => {
+        const { badge, title, borderCls, headerBg, revList, expList, revT, expT, shareW } = cfg;
+        const directNetBank = revT.bank - expT.bank;
+        const directNetCash = revT.cash - expT.cash;
+        const directNetTot = revT.total - expT.total;
+        const directMargin = revT.total > 0 ? (directNetTot / revT.total) * 100 : 0;
+
+        const shBank = g3ExpT.bank * shareW;
+        const shCash = g3ExpT.cash * shareW;
+        const shTot = g3ExpT.total * shareW;
+
+        const finalNetBank = directNetBank - shBank;
+        const finalNetCash = directNetCash - shCash;
+        const finalNetTot = directNetTot - shTot;
+        const finalMargin = revT.total > 0 ? (finalNetTot / revT.total) * 100 : 0;
+
+        const rowHtml = (c) => {
+          const v = m.ds[c.code] || { bank: 0, cash: 0, total: 0 };
+          const pct = revT.total > 0 ? (v.total / revT.total) * 100 : 0;
+          return `<tr class="hover:bg-slate-50 ${v.total === 0 ? 'text-slate-400' : ''}">
+            <td class="py-2 px-4 font-mono text-xs font-bold">${c.code}</td>
+            <td class="py-2 px-4 font-semibold">${c.name}</td>
+            <td class="py-2 px-4 text-left num-tabular">${fmtNum(v.bank)}</td>
+            <td class="py-2 px-4 text-left num-tabular">${fmtNum(v.cash)}</td>
+            <td class="py-2 px-4 text-left font-bold num-tabular">${fmtNum(v.total)}</td>
+            <td class="py-2 px-4 text-left text-xs num-tabular">${fmtPct(pct)}</td>
+          </tr>`;
+        };
+
+        return `<div class="bg-white rounded-2xl shadow-xs border border-slate-200 border-t-4 ${borderCls} overflow-hidden print-card">
+          <div class="p-4 ${headerBg} border-b border-slate-200 flex flex-wrap justify-between items-center gap-2">
+            <div>
+              <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-white/80 text-slate-800 border border-slate-200">${badge}</span>
+              <h3 class="text-base font-extrabold text-slate-800 mt-1">${title}</h3>
+            </div>
+            <div class="text-left">
+              <span class="text-xs text-slate-500 block">صافي الربح النهائي</span>
+              <span class="text-lg font-extrabold num-tabular ${finalNetTot >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${fmtMoney(finalNetTot)} (${fmtPct(finalMargin)})</span>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-right border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-slate-100 text-slate-600 text-xs font-extrabold border-b">
+                  <th class="py-2.5 px-4">الكود</th>
+                  <th class="py-2.5 px-4">البند</th>
+                  <th class="py-2.5 px-4 text-left">خدمات مصرفية</th>
+                  <th class="py-2.5 px-4 text-left">كاش</th>
+                  <th class="py-2.5 px-4 text-left">الإجمالي (د.ل)</th>
+                  <th class="py-2.5 px-4 text-left">% من إيراد المجموعة</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr class="bg-sky-50/80 text-sky-900 font-extrabold text-xs"><td colspan="6" class="py-2 px-4">الإيرادات المباشرة</td></tr>
+                ${revList.map(rowHtml).join('')}
+                <tr class="bg-sky-100/70 font-extrabold text-sky-950">
+                  <td colspan="2" class="py-2.5 px-4">إجمالي إيرادات ${badge}</td>
+                  <td class="py-2.5 px-4 text-left num-tabular">${fmtNum(revT.bank)}</td>
+                  <td class="py-2.5 px-4 text-left num-tabular">${fmtNum(revT.cash)}</td>
+                  <td class="py-2.5 px-4 text-left num-tabular">${fmtMoney(revT.total)}</td>
+                  <td class="py-2.5 px-4 text-left num-tabular">100.0%</td>
+                </tr>
+                <tr class="bg-rose-50/80 text-rose-900 font-extrabold text-xs"><td colspan="6" class="py-2 px-4">المصاريف المباشرة</td></tr>
+                ${expList.map(rowHtml).join('')}
+                <tr class="bg-rose-100/70 font-extrabold text-rose-950">
+                  <td colspan="2" class="py-2.5 px-4">إجمالي المصاريف المباشرة لـ ${badge}</td>
+                  <td class="py-2.5 px-4 text-left num-tabular">${fmtNum(expT.bank)}</td>
+                  <td class="py-2.5 px-4 text-left num-tabular">${fmtNum(expT.cash)}</td>
+                  <td class="py-2.5 px-4 text-left num-tabular">${fmtMoney(expT.total)}</td>
+                  <td class="py-2.5 px-4 text-left num-tabular">${fmtPct(revT.total > 0 ? (expT.total / revT.total) * 100 : 0)}</td>
+                </tr>
+                <tr class="bg-slate-100 font-extrabold text-slate-900">
+                  <td colspan="2" class="py-2.5 px-4">صافي الربح المباشر (قبل المصاريف المشتركة)</td>
+                  <td class="py-2.5 px-4 text-left num-tabular">${fmtNum(directNetBank)}</td>
+                  <td class="py-2.5 px-4 text-left num-tabular">${fmtNum(directNetCash)}</td>
+                  <td class="py-2.5 px-4 text-left num-tabular ${directNetTot >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${fmtMoney(directNetTot)}</td>
+                  <td class="py-2.5 px-4 text-left num-tabular">${fmtPct(directMargin)}</td>
+                </tr>
+                <tr class="bg-amber-50/60 font-bold text-amber-900">
+                  <td colspan="2" class="py-2.5 px-4">(-) حصة ${badge} من المصاريف المشتركة م3 (${(shareW * 100).toFixed(1)}%)</td>
+                  <td class="py-2.5 px-4 text-left num-tabular">${fmtNum(shBank)}</td>
+                  <td class="py-2.5 px-4 text-left num-tabular">${fmtNum(shCash)}</td>
+                  <td class="py-2.5 px-4 text-left num-tabular">${fmtMoney(shTot)}</td>
+                  <td class="py-2.5 px-4 text-left num-tabular">${fmtPct(revT.total > 0 ? (shTot / revT.total) * 100 : 0)}</td>
+                </tr>
+                <tr class="bg-slate-900 text-white font-extrabold">
+                  <td colspan="2" class="py-3 px-4">صافي ربح ${badge} النهائي (بعد المصاريف المشتركة)</td>
+                  <td class="py-3 px-4 text-left num-tabular">${fmtNum(finalNetBank)}</td>
+                  <td class="py-3 px-4 text-left num-tabular">${fmtNum(finalNetCash)}</td>
+                  <td class="py-3 px-4 text-left num-tabular ${finalNetTot >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${fmtMoney(finalNetTot)}</td>
+                  <td class="py-3 px-4 text-left num-tabular">${fmtPct(finalMargin)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+      };
+
+      let html = '';
+
+      if (pnlGroupFilter === 'ALL') {
+        html += `<div class="bg-white rounded-2xl shadow-md border-2 border-teal-500/40 overflow-hidden print-card">
+          <div class="p-4 bg-gradient-to-l from-[#0b2545] to-[#134e4a] text-white flex flex-wrap justify-between items-center gap-2">
+            <div>
+              <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-teal-400/20 text-teal-200 border border-teal-300/30">نتيجة تصفية: عرض الكل</span>
+              <h3 class="text-base sm:text-lg font-extrabold mt-1">الإجمالي العام الموحّد للمستشفى (جميع المجموعات م1 + م2 + م3)</h3>
+            </div>
+            <div class="text-left">
+              <span class="text-xs text-slate-300 block">صافي الربح الكلي للمستشفى</span>
+              <span class="text-xl font-extrabold num-tabular ${allNetTot >= 0 ? 'text-emerald-300' : 'text-rose-300'}">${fmtMoney(allNetTot)} (${fmtPct(allMargin)})</span>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-right border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 text-xs font-extrabold border-b">
+                  <th class="py-3 px-4">البيان المالي الموحّد</th>
+                  <th class="py-3 px-4 text-left">خدمات مصرفية (د.ل)</th>
+                  <th class="py-3 px-4 text-left">كاش (د.ل)</th>
+                  <th class="py-3 px-4 text-left">الإجمالي الكلي (د.ل)</th>
+                  <th class="py-3 px-4 text-left">% من الإيراد</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr class="hover:bg-slate-50"><td class="py-2.5 px-4 font-semibold text-slate-700">إجمالي إيرادات المجموعة الأولى (العمليات والعناية)</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(g1RevT.bank)}</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(g1RevT.cash)}</td><td class="py-2.5 px-4 text-left font-bold num-tabular">${fmtNum(g1RevT.total)}</td><td class="py-2.5 px-4 text-left text-xs num-tabular">${fmtPct(allRevTot > 0 ? (g1RevT.total / allRevTot) * 100 : 0)}</td></tr>
+                <tr class="hover:bg-slate-50"><td class="py-2.5 px-4 font-semibold text-slate-700">إجمالي إيرادات المجموعة الثانية (العيادات والإسعاف)</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(g2RevT.bank)}</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(g2RevT.cash)}</td><td class="py-2.5 px-4 text-left font-bold num-tabular">${fmtNum(g2RevT.total)}</td><td class="py-2.5 px-4 text-left text-xs num-tabular">${fmtPct(allRevTot > 0 ? (g2RevT.total / allRevTot) * 100 : 0)}</td></tr>
+                <tr class="bg-sky-100/80 font-extrabold text-sky-950"><td class="py-2.5 px-4">إجمالي الإيرادات الكلي للمستشفى (م1 + م2)</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(allRevBank)}</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(allRevCash)}</td><td class="py-2.5 px-4 text-left num-tabular">${fmtMoney(allRevTot)}</td><td class="py-2.5 px-4 text-left num-tabular">100.0%</td></tr>
+                <tr class="hover:bg-slate-50"><td class="py-2.5 px-4 font-semibold text-slate-700">(-) المصاريف المباشرة للمجموعة الأولى (م1)</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(g1ExpT.bank)}</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(g1ExpT.cash)}</td><td class="py-2.5 px-4 text-left font-bold text-rose-700 num-tabular">${fmtNum(g1ExpT.total)}</td><td class="py-2.5 px-4 text-left text-xs num-tabular">${fmtPct(allRevTot > 0 ? (g1ExpT.total / allRevTot) * 100 : 0)}</td></tr>
+                <tr class="hover:bg-slate-50"><td class="py-2.5 px-4 font-semibold text-slate-700">(-) المصاريف المباشرة للمجموعة الثانية (م2)</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(g2ExpT.bank)}</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(g2ExpT.cash)}</td><td class="py-2.5 px-4 text-left font-bold text-rose-700 num-tabular">${fmtNum(g2ExpT.total)}</td><td class="py-2.5 px-4 text-left text-xs num-tabular">${fmtPct(allRevTot > 0 ? (g2ExpT.total / allRevTot) * 100 : 0)}</td></tr>
+                <tr class="bg-rose-50 font-extrabold text-rose-900"><td class="py-2.5 px-4">(-) إجمالي المصاريف المباشرة الكلي (م1 + م2)</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(directExpBank)}</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(directExpCash)}</td><td class="py-2.5 px-4 text-left num-tabular">${fmtMoney(directExpTot)}</td><td class="py-2.5 px-4 text-left num-tabular">${fmtPct(allRevTot > 0 ? (directExpTot / allRevTot) * 100 : 0)}</td></tr>
+                <tr class="bg-slate-100 font-extrabold text-slate-900"><td class="py-2.5 px-4">إجمالي هامش المساهمة (Contribution Margin)</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(contribBank)}</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(contribCash)}</td><td class="py-2.5 px-4 text-left num-tabular ${contribTot >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${fmtMoney(contribTot)}</td><td class="py-2.5 px-4 text-left num-tabular">${fmtPct(allRevTot > 0 ? (contribTot / allRevTot) * 100 : 0)}</td></tr>
+                <tr class="bg-amber-50/70 font-bold text-amber-900"><td class="py-2.5 px-4">(-) إجمالي المصاريف المشتركة والعمومية (المجموعة 3)</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(g3ExpT.bank)}</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(g3ExpT.cash)}</td><td class="py-2.5 px-4 text-left num-tabular">${fmtMoney(g3ExpT.total)}</td><td class="py-2.5 px-4 text-left num-tabular">${fmtPct(allRevTot > 0 ? (g3ExpT.total / allRevTot) * 100 : 0)}</td></tr>
+                <tr class="bg-rose-100/80 font-extrabold text-rose-950"><td class="py-2.5 px-4">إجمالي المصاريف الكلي للمستشفى (م1 + م2 + م3)</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(allExpBank)}</td><td class="py-2.5 px-4 text-left num-tabular">${fmtNum(allExpCash)}</td><td class="py-2.5 px-4 text-left num-tabular">${fmtMoney(allExpTot)}</td><td class="py-2.5 px-4 text-left num-tabular">${fmtPct(allRevTot > 0 ? (allExpTot / allRevTot) * 100 : 0)}</td></tr>
+                <tr class="bg-slate-900 text-white font-extrabold text-sm"><td class="py-3.5 px-4">صافي الربح الكلي للمستشفى (هامش صافي الربح %)</td><td class="py-3.5 px-4 text-left num-tabular">${fmtNum(allNetBank)}</td><td class="py-3.5 px-4 text-left num-tabular">${fmtNum(allNetCash)}</td><td class="py-3.5 px-4 text-left num-tabular ${allNetTot >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${fmtMoney(allNetTot)}</td><td class="py-3.5 px-4 text-left num-tabular">${fmtPct(allMargin)}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+      }
+
+      if (pnlGroupFilter === 'ALL' || pnlGroupFilter === 'G1') {
+        html += buildGroupCard({
+          badge: 'المجموعة الأولى', title: 'القسم الأول: العمليات والعناية المركزة والإيواء (Group 1)',
+          borderCls: 'border-t-sky-600', headerBg: 'bg-sky-50/40',
+          revList: g1Revs, expList: g1Exps, revT: g1RevT, expT: g1ExpT, shareW: w1
+        });
+      }
+
+      if (pnlGroupFilter === 'ALL' || pnlGroupFilter === 'G2') {
+        html += buildGroupCard({
+          badge: 'المجموعة الثانية', title: 'القسم الثاني: العيادات والإسعاف والأشعة والمعمل (Group 2)',
+          borderCls: 'border-t-teal-600', headerBg: 'bg-teal-50/40',
+          revList: g2Revs, expList: g2Exps, revT: g2RevT, expT: g2ExpT, shareW: w2
+        });
+      }
+
+      if (pnlGroupFilter === 'ALL' || pnlGroupFilter === 'G3') {
+        const g3Rows = g3Exps.map(c => {
+          const v = m.ds[c.code] || { bank: 0, cash: 0, total: 0 };
+          const pct = allRevTot > 0 ? (v.total / allRevTot) * 100 : 0;
+          return `<tr class="hover:bg-slate-50 ${v.total === 0 ? 'text-slate-400' : ''}">
+            <td class="py-2 px-4 font-mono text-xs font-bold">${c.code}</td>
+            <td class="py-2 px-4 font-semibold">${c.name}</td>
+            <td class="py-2 px-4 text-left num-tabular">${fmtNum(v.bank)}</td>
+            <td class="py-2 px-4 text-left num-tabular">${fmtNum(v.cash)}</td>
+            <td class="py-2 px-4 text-left font-bold num-tabular">${fmtNum(v.total)}</td>
+            <td class="py-2 px-4 text-left text-xs num-tabular">${fmtPct(pct)}</td>
+          </tr>`;
+        }).join('');
+
+        html += `<div class="bg-white rounded-2xl shadow-xs border border-slate-200 border-t-4 border-t-amber-500 overflow-hidden print-card">
+          <div class="p-4 bg-amber-50/50 border-b border-slate-200 flex flex-wrap justify-between items-center gap-2">
+            <div>
+              <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-white text-amber-800 border border-amber-200">المجموعة الثالثة</span>
+              <h3 class="text-base font-extrabold text-slate-800 mt-1">القسم الثالث: المصاريف المشتركة والعمومية (Group 3)</h3>
+            </div>
+            <div class="text-left">
+              <span class="text-xs text-slate-500 block">إجمالي المصاريف المشتركة</span>
+              <span class="text-lg font-extrabold text-amber-800 num-tabular">${fmtMoney(g3ExpT.total)}</span>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-right border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-slate-100 text-slate-600 text-xs font-extrabold border-b">
+                  <th class="py-2.5 px-4">الكود</th>
+                  <th class="py-2.5 px-4">البند</th>
+                  <th class="py-2.5 px-4 text-left">خدمات مصرفية</th>
+                  <th class="py-2.5 px-4 text-left">كاش</th>
+                  <th class="py-2.5 px-4 text-left">الإجمالي (د.ل)</th>
+                  <th class="py-2.5 px-4 text-left">% من إيراد المستشفى</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${g3Rows}
+                <tr class="bg-amber-100/70 font-extrabold text-amber-950">
+                  <td colspan="2" class="py-2.5 px-4">إجمالي المصاريف المشتركة (م3)</td>
+                  <td class="py-2.5 px-4 text-left num-tabular">${fmtNum(g3ExpT.bank)}</td>
+                  <td class="py-2.5 px-4 text-left num-tabular">${fmtNum(g3ExpT.cash)}</td>
+                  <td class="py-2.5 px-4 text-left num-tabular">${fmtMoney(g3ExpT.total)}</td>
+                  <td class="py-2.5 px-4 text-left num-tabular">${fmtPct(allRevTot > 0 ? (g3ExpT.total / allRevTot) * 100 : 0)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="p-4 bg-slate-50 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div class="bg-white p-3 rounded-xl border border-slate-200 flex justify-between items-center">
+              <span class="font-bold text-sky-800">حصة المجموعة الأولى (${(w1 * 100).toFixed(1)}%):</span>
+              <span class="font-extrabold text-slate-900 num-tabular">${fmtMoney(g3ExpT.total * w1)}</span>
+            </div>
+            <div class="bg-white p-3 rounded-xl border border-slate-200 flex justify-between items-center">
+              <span class="font-bold text-teal-800">حصة المجموعة الثانية (${(w2 * 100).toFixed(1)}%):</span>
+              <span class="font-extrabold text-slate-900 num-tabular">${fmtMoney(g3ExpT.total * w2)}</span>
+            </div>
+          </div>
+        </div>`;
+      }
+
+      if (pnlGroupFilter === 'ALL') {
+        const g1FinalNet = (g1RevT.total - g1ExpT.total) - (g3ExpT.total * w1);
+        const g2FinalNet = (g2RevT.total - g2ExpT.total) - (g3ExpT.total * w2);
+        const sumFinalNet = g1FinalNet + g2FinalNet;
+        html += `<div class="bg-gradient-to-l from-slate-900 via-[#0b2545] to-[#134e4a] text-white rounded-2xl p-5 shadow-lg border border-teal-500/30 print-card">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <div class="text-xs font-extrabold text-teal-300 flex items-center gap-1.5">
+                <i class="fa-solid fa-circle-check"></i>
+                <span>الصف الختامي المطابق — الإجمالي الكلي للمستشفى (م1 + م2 + م3)</span>
+              </div>
+              <p class="text-xs text-slate-300 mt-1">
+                صافي ربح م1 (${fmtMoney(g1FinalNet)}) + صافي ربح م2 (${fmtMoney(g2FinalNet)}) = <b class="text-white">${fmtMoney(sumFinalNet)}</b> (مطابقة صفرية مع الجدول الموحّد)
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-4 text-xs sm:text-sm">
+              <div class="bg-white/10 px-3.5 py-2 rounded-xl border border-white/10"><span class="text-slate-300 block text-[11px]">إجمالي الإيرادات</span><span class="font-extrabold text-sky-300 num-tabular">${fmtMoney(allRevTot)}</span></div>
+              <div class="bg-white/10 px-3.5 py-2 rounded-xl border border-white/10"><span class="text-slate-300 block text-[11px]">إجمالي المصاريف</span><span class="font-extrabold text-rose-300 num-tabular">${fmtMoney(allExpTot)}</span></div>
+              <div class="bg-emerald-500/20 px-4 py-2 rounded-xl border border-emerald-400/40"><span class="text-emerald-200 block text-[11px]">صافي الربح الكلي</span><span class="font-extrabold text-emerald-300 num-tabular">${fmtMoney(allNetTot)} (${fmtPct(allMargin)})</span></div>
+            </div>
+          </div>
+        </div>`;
+      }
+
+      document.getElementById('pnlClassifiedContainer').innerHTML = html;
+    }
+
+    // =========================================================================
+    // 10. TAB 3: QoQ & MoM COMPARISONS
+    // =========================================================================
+    function setCompMode(mode) {
+      compMode = mode;
+      document.getElementById('cMode-quarter').className = mode === 'quarter' ? 'px-4 py-2 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-xs transition' : 'px-4 py-2 rounded-lg text-xs font-extrabold text-slate-600 transition';
+      document.getElementById('cMode-month').className = mode === 'month' ? 'px-4 py-2 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-xs transition' : 'px-4 py-2 rounded-lg text-xs font-extrabold text-slate-600 transition';
+      document.getElementById('compPick-quarter').classList.toggle('hidden', mode !== 'quarter');
+      document.getElementById('compPick-month').classList.toggle('hidden', mode !== 'month');
+      renderComparison();
+    }
+
+    function renderComparison() {
+      let dA, dB, lA, lB;
+      if (compMode === 'quarter') {
+        const yA = document.getElementById('compQYearA').value, qA = document.getElementById('compQPerA').value;
+        const yB = document.getElementById('compQYearB').value, qB = document.getElementById('compQPerB').value;
+        dA = { type: 'quarter', year: yA, quarter: qA }; dB = { type: 'quarter', year: yB, quarter: qB };
+        lA = `${qA}-${yA}`; lB = `${qB}-${yB}`;
+      } else {
+        lA = document.getElementById('compMonthA').value; lB = document.getElementById('compMonthB').value;
+        if (!lA || !lB) return;
+        dA = { type: 'month', month: lA }; dB = { type: 'month', month: lB };
+      }
+
+      const mA = computeMetrics(dA), mB = computeMetrics(dB);
+      document.getElementById('cExecA').textContent = `${lA} (${mA.mCount} ش)`;
+      document.getElementById('cExecB').textContent = `${lB} (${mB.mCount} ش)`;
+      document.getElementById('cDetA').textContent = lA;
+      document.getElementById('cDetB').textContent = lB;
+
+      const note = document.getElementById('compFairNote');
+      if (compMode === 'quarter') {
+        note.classList.remove('hidden');
+        document.getElementById('compFairNoteText').textContent = `مقارنة ${lA} (${mA.mCount} أشهر مسجلة) مقابل ${lB} (${mB.mCount} أشهر مسجلة). تم إدراج "المتوسط الشهري العادل" لتفادي التحيز عند اختلاف عدد الأشهر.`;
+      } else {
+        note.classList.add('hidden');
+      }
+
+      const rows = [
+        { l: 'إجمالي الإيرادات', a: mA.totalRev, b: mB.totalRev, up: true },
+        { l: 'إجمالي المصاريف', a: mA.totalExp, b: mB.totalExp, up: false },
+        { l: 'صافي الربح', a: mA.netProfit, b: mB.netProfit, up: true, bold: true },
+        { l: 'هامش الربح %', a: mA.margin, b: mB.margin, up: true, pct: true },
+        ...(compMode === 'quarter' ? [
+          { l: '⚖️ المتوسط الشهري للإيرادات', a: mA.avgRev, b: mB.avgRev, up: true, hi: true },
+          { l: '⚖️ المتوسط الشهري للمصاريف', a: mA.avgExp, b: mB.avgExp, up: false, hi: true },
+          { l: '⚖️ المتوسط الشهري للربح', a: mA.avgNet, b: mB.avgNet, up: true, hi: true, bold: true }
+        ] : [])
+      ];
+
+      document.getElementById('compExecBody').innerHTML = rows.map(r => {
+        const diff = r.b - r.a;
+        const chg = r.pct ? `${diff>=0?'+':''}${diff.toFixed(1)} نقطة` : (r.a !== 0 ? `${diff>=0?'+':''}${((diff/Math.abs(r.a))*100).toFixed(1)}%` : '-');
+        const good = r.up ? diff >= 0 : diff <= 0;
+        const cls = diff === 0 ? 'text-slate-400' : good ? 'text-emerald-600 font-bold' : 'text-rose-600 font-bold';
+        return `<tr class="${r.hi?'bg-sky-50/50':''} ${r.bold?'font-extrabold':''}"><td class="py-2 px-3">${r.l}</td><td class="py-2 px-3 text-left num-tabular">${r.pct?fmtPct(r.a):fmtNum(r.a)}</td><td class="py-2 px-3 text-left num-tabular">${r.pct?fmtPct(r.b):fmtNum(r.b)}</td><td class="py-2 px-3 text-left num-tabular ${cls}">${diff>0?'+':''}${r.pct?diff.toFixed(1)+'%':fmtNum(diff)}</td><td class="py-2 px-3 text-left num-tabular ${cls}">${chg}</td></tr>`;
+      }).join('');
+
+      if (typeof Chart !== 'undefined') {
+        try {
+          if (charts.compare) charts.compare.destroy();
+          charts.compare = new Chart(document.getElementById('chartCompare'), {
+            type: 'bar',
+            data: {
+              labels: compMode === 'quarter' ? ['إيراد الربع', 'مصروف الربع', 'ربح الربع', 'متوسط الإيراد', 'متوسط الربح'] : ['الإيرادات', 'المصاريف', 'صافي الربح'],
+              datasets: [
+                { label: lA, data: compMode === 'quarter' ? [mA.totalRev, mA.totalExp, mA.netProfit, mA.avgRev, mA.avgNet] : [mA.totalRev, mA.totalExp, mA.netProfit], backgroundColor: '#0284c7', borderRadius: 6 },
+                { label: lB, data: compMode === 'quarter' ? [mB.totalRev, mB.totalExp, mB.netProfit, mB.avgRev, mB.avgNet] : [mB.totalRev, mB.totalExp, mB.netProfit], backgroundColor: '#0d9488', borderRadius: 6 }
+              ]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+          });
+        } catch (e) {}
+      }
+
+      document.getElementById('compDetBody').innerHTML = categories.map(c => {
+        const a = mA.ds[c.code]?.total || 0, b = mB.ds[c.code]?.total || 0;
+        if (a === 0 && b === 0) return '';
+        const diff = b - a, pct = a > 0 ? (diff / a) * 100 : (b > 0 ? 100 : 0);
+        const good = c.type === 'REV' ? diff >= 0 : diff <= 0;
+        const cls = diff === 0 ? 'text-slate-400' : good ? 'text-emerald-600 font-bold' : 'text-rose-600 font-bold';
+        return `<tr class="hover:bg-slate-50"><td class="py-2 px-4 font-mono text-xs font-bold">${c.code}</td><td class="py-2 px-4 font-semibold">${c.name}</td><td class="py-2 px-4 text-xs">${c.type==='REV'?'إيراد':'مصروف'}</td><td class="py-2 px-4 text-left num-tabular">${fmtNum(a)}</td><td class="py-2 px-4 text-left num-tabular">${fmtNum(b)}</td><td class="py-2 px-4 text-left num-tabular ${cls}">${diff>0?'+':''}${fmtNum(diff)}</td><td class="py-2 px-4 text-left text-xs num-tabular ${cls}">${diff>0?'+':''}${pct.toFixed(1)}%</td></tr>`;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 11. TAB 4: DATA ENTRY & MASTER CATEGORIES
+    // =========================================================================
+    function loadMonthIntoForm(mKey) { editingMonth = mKey; renderEntryForm(); }
+
+    function createNewMonth() {
+      const val = document.getElementById('newMonthPicker').value;
+      if (!val) return showToast('اختر السنة والشهر أولاً', 'error');
+      const [y, m] = val.split('-');
+      const abbr = MONTH_ORDER[Number(m) - 1];
+      const key = `${abbr}-${y}`;
+      if (!financialData[key]) {
+        financialData[key] = {};
+        saveState();
+        logAudit('إنشاء شهر', `إنشاء سجل مالي جديد لشهر (${key})`);
+        showToast(`تم إنشاء شهر ${key}`, 'success');
+      }
+      editingMonth = key;
+      populateDropdowns();
+      renderEntryForm();
+    }
+
+    function cloneFixedExpensesFromPrev() {
+      const months = getSortedMonths();
+      const idx = months.indexOf(editingMonth);
+      if (idx <= 0) return showToast('لا يوجد شهر سابق لاستنساخ الثوابت منه', 'error');
+      const prevData = financialData[months[idx - 1]] || {};
+      const fixedCodes = ['E1-SAL', 'E1-NUR', 'E2-SAL', 'E3-ADM', 'E3-RNT'];
+      if (!financialData[editingMonth]) financialData[editingMonth] = {};
+      let copied = 0;
+      fixedCodes.forEach(c => {
+        if (prevData[c]) {
+          financialData[editingMonth][c] = { bank: prevData[c].bank || 0, cash: prevData[c].cash || 0 };
+          copied++;
+        }
+      });
+      saveState();
+      renderEntryForm();
+      showToast(`تم استنساخ (${copied}) بنود ثابتة من شهر ${months[idx - 1]}`, 'success');
+    }
+
+    function renderEntryForm() {
+      document.getElementById('editingMonthBadge').textContent = fmtMonthAr(editingMonth);
+      const data = financialData[editingMonth] || {};
+      const box = document.getElementById('entryFormContainer');
+      box.innerHTML = '';
+
+      [
+        { id: 'G1', title: 'المجموعة 1 — العمليات والعناية والإيواء' },
+        { id: 'G2', title: 'المجموعة 2 — العيادات والإسعاف والأشعة والمعمل' },
+        { id: 'G3', title: 'المجموعة 3 — المصاريف المشتركة والعمومية' }
+      ].forEach(g => {
+        const revs = categories.filter(c => c.group === g.id && c.type === 'REV');
+        const exps = categories.filter(c => c.group === g.id && c.type === 'EXP');
+        let html = `<div class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden"><div class="p-4 bg-slate-50 border-b font-extrabold text-sm text-slate-800">${g.title}</div><div class="p-4 grid grid-cols-1 ${revs.length?'lg:grid-cols-2':''} gap-5">`;
+        if (revs.length) {
+          html += `<div class="space-y-2"><div class="text-xs font-extrabold text-sky-700 bg-sky-50 px-3 py-1.5 rounded-lg">الإيرادات</div>${revs.map(c => buildEntryRow(c, data[c.code])).join('')}</div>`;
+        }
+        if (exps.length) {
+          html += `<div class="space-y-2"><div class="text-xs font-extrabold text-rose-700 bg-rose-50 px-3 py-1.5 rounded-lg">المصاريف</div>${exps.map(c => buildEntryRow(c, data[c.code])).join('')}</div>`;
+        }
+        html += `</div></div>`;
+        box.innerHTML += html;
+      });
+      updateLiveEntryTotals();
+    }
+
+    function buildEntryRow(c, ex) {
+      const b = ex?.bank || '', ca = ex?.cash || '';
+      return `<div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50/40">
+        <div class="flex justify-between items-center mb-1.5 text-xs"><span class="font-bold"><span class="font-mono bg-slate-200 px-1.5 py-0.5 rounded ml-1">${c.code}</span>${c.name}</span><span id="rt-${c.code}" class="font-extrabold text-slate-600 num-tabular">${fmtNum((Number(b)||0)+(Number(ca)||0))}</span></div>
+        <div class="grid grid-cols-2 gap-2">
+          <input type="number" min="0" step="any" data-code="${c.code}" data-ch="bank" data-type="${c.type}" value="${b}" placeholder="مصرفي" oninput="onEntryChange(this)" class="e-inp bg-white border rounded-lg px-2.5 py-1.5 text-xs font-bold num-tabular outline-none focus:ring-2 focus:ring-sky-500" />
+          <input type="number" min="0" step="any" data-code="${c.code}" data-ch="cash" data-type="${c.type}" value="${ca}" placeholder="كاش" oninput="onEntryChange(this)" class="e-inp bg-white border rounded-lg px-2.5 py-1.5 text-xs font-bold num-tabular outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+      </div>`;
+    }
+
+    function onEntryChange(el) {
+      if (Number(el.value) < 0) el.value = 0;
+      const code = el.dataset.code;
+      const b = Number(document.querySelector(`.e-inp[data-code="${code}"][data-ch="bank"]`)?.value) || 0;
+      const c = Number(document.querySelector(`.e-inp[data-code="${code}"][data-ch="cash"]`)?.value) || 0;
+      const rt = document.getElementById(`rt-${code}`);
+      if (rt) rt.textContent = fmtNum(b + c);
+      updateLiveEntryTotals();
+    }
+
+    function updateLiveEntryTotals() {
+      let r = 0, e = 0;
+      document.querySelectorAll('.e-inp').forEach(i => { const v = Number(i.value) || 0; if (i.dataset.type === 'REV') r += v; else e += v; });
+      document.getElementById('liveRev').textContent = fmtMoney(r);
+      document.getElementById('liveExp').textContent = fmtMoney(e);
+      document.getElementById('liveNet').textContent = fmtMoney(r - e);
+    }
+
+    function saveEntryForm() {
+      if (currentUser && currentUser.role === 'viewer') return showToast('غير مصرح لك بالتعديل', 'error');
+      const obj = {};
+      document.querySelectorAll('.e-inp').forEach(i => {
+        const c = i.dataset.code, ch = i.dataset.ch, v = Math.max(0, Number(i.value) || 0);
+        if (!obj[c]) obj[c] = { bank: 0, cash: 0 };
+        obj[c][ch] = v;
+      });
+      Object.keys(obj).forEach(k => { if (obj[k].bank === 0 && obj[k].cash === 0) delete obj[k]; });
+      financialData[editingMonth] = obj;
+      saveState();
+      logAudit('حفظ بيانات شهرية', `تم حفظ وتحديث بيانات شهر (${editingMonth})`);
+      refreshAllViews();
+      showToast(`تم حفظ بيانات ${editingMonth} بنجاح`, 'success');
+    }
+
+    function promptDeleteMonth() {
+      if (getSortedMonths().length <= 1) return showToast('لا يمكن حذف الشهر الوحيد', 'error');
+      showConfirm('حذف الشهر', `هل أنت متأكد من حذف شهر (${editingMonth}) نهائياً؟`, () => {
+        const del = editingMonth;
+        delete financialData[del];
+        saveState();
+        logAudit('حذف شهر', `تم حذف سجل شهر (${del})`);
+        editingMonth = getSortedMonths()[0];
+        refreshAllViews();
+        showToast('تم حذف الشهر', 'info');
+      });
+    }
+
+    function renderMasterCats() {
+      document.getElementById('masterCatsBody').innerHTML = categories.map((c, i) => `
+        <tr class="hover:bg-slate-50"><td class="py-2 px-4 font-mono text-xs font-bold">${c.code}</td><td class="py-2 px-4 font-semibold">${c.name}</td><td class="py-2 px-4 text-xs">${c.group}</td><td class="py-2 px-4 text-xs">${c.type==='REV'?'إيراد':'مصروف'}</td><td class="py-2 px-4 text-center">${c.isDefault?'<span class="text-slate-400 text-[11px]">أساسي</span>':`<button type="button" onclick="deleteCat(${i})" class="text-rose-600 text-xs font-bold">حذف</button>`}</td></tr>`).join('');
+    }
+
+    function addNewCategory() {
+      const code = normalizeCode(document.getElementById('newCatCode').value);
+      const name = document.getElementById('newCatName').value.trim();
+      const [group, type] = document.getElementById('newCatGroupType').value.split('|');
+      if (!code || !name) return showToast('أدخل الكود واسم البند', 'error');
+      if (categories.some(c => c.code === code)) return showToast('الكود موجود مسبقاً', 'error');
+      categories.push({ code, name, group, type, subType: type === 'REV' ? 'REV' : 'OPS', isDefault: false });
+      saveState(); logAudit('إضافة بند', `إضافة البند (${code} - ${name})`);
+      document.getElementById('newCatCode').value = ''; document.getElementById('newCatName').value = '';
+      refreshAllViews(); showToast('تمت إضافة البند', 'success');
+    }
+
+    function deleteCat(i) {
+      const c = categories[i]; categories.splice(i, 1); saveState();
+      logAudit('حذف بند', `حذف البند (${c.code})`); refreshAllViews();
+    }
+
+    // =========================================================================
+    // 12. TAB 5: AUTOMATED SELF-TEST & FINANCIAL DIAGNOSTICS
+    // =========================================================================
+    function runFullDiagnostics() {
+      const results = [];
+      const months = getSortedMonths();
+
+      let reconErrors = [];
+      months.forEach(mKey => {
+        const m = computeMetrics({ type: 'month', month: mKey });
+        const diffRev = Math.abs((m.revBank + m.revCash) - m.totalRev);
+        const diffExp = Math.abs((m.expBank + m.expCash) - m.totalExp);
+        const diffGrp = Math.abs((m.g1Rev + m.g2Rev) - m.totalRev) + Math.abs((m.g1Exp + m.g2Exp + m.g3Exp) - m.totalExp);
+        const diffNet = Math.abs((m.totalRev - m.totalExp) - m.netProfit);
+        if (diffRev > 0.01 || diffExp > 0.01 || diffGrp > 0.01 || diffNet > 0.01) reconErrors.push(mKey);
+      });
+      results.push({
+        title: '1. اختبار المطابقة المحاسبية الصفرية (Zero-Discrepancy Reconciliation)',
+        status: reconErrors.length === 0 ? 'PASS' : 'FAIL',
+        detail: reconErrors.length === 0
+          ? `تم فحص جميع الأشهر (${months.length}): مجموع (المصرفي + الكاش = الإجمالي) ومجموع المجموعات متطابق بنسبة 100% دون أي فروقات.`
+          : `يوجد فروقات مطابقة في الأشهر: ${reconErrors.join(', ')}`
+      });
+
+      const validCodes = new Set(categories.map(c => c.code));
+      let orphans = [];
+      months.forEach(mKey => {
+        Object.keys(financialData[mKey] || {}).forEach(code => {
+          if (!validCodes.has(normalizeCode(code))) orphans.push(`${mKey}:${code}`);
+        });
+      });
+      results.push({
+        title: '2. فحص سلامة وتوحيد دليل الأكواد (Code Integrity)',
+        status: orphans.length === 0 ? 'PASS' : 'WARN',
+        detail: orphans.length === 0
+          ? `جميع الأكواد المسجلة (${validCodes.size} كود) موحدة ومطابقة لدليل الأكواد ولا توجد أكواد يتيمة أو مكررة.`
+          : `توجد أكواد غير معرفة في الدليل: ${orphans.join(', ')}`
+      });
+
+      let riskNotes = [];
+      months.forEach(mKey => {
+        const m = computeMetrics({ type: 'month', month: mKey });
+        if (m.netBank < 0) riskNotes.push(`عجز سيولة مصرفية في ${mKey} بقيمة (${fmtMoney(Math.abs(m.netBank))})`);
+        const opdRev = m.ds['R2-OPD']?.total || 0, opdDoc = m.ds['E2-DOC']?.total || 0;
+        if (opdRev > 0 && (opdDoc / opdRev) > 0.75) riskNotes.push(`نسبة أطباء العيادات مرتفعة في ${mKey} (${((opdDoc/opdRev)*100).toFixed(1)}% من دخل OPD)`);
+        if ((m.ds['E3-ADM']?.total || 0) === 0) riskNotes.push(`بند مرتبات الإدارة (E3-ADM) صفري في ${mKey}`);
+      });
+      results.push({
+        title: '3. كاشف المخاطر المالية والشذوذ (Financial Risk Scanner)',
+        status: riskNotes.length === 0 ? 'PASS' : 'WARN',
+        detail: riskNotes.length === 0 ? 'لا توجد مخاطر سيولة أو شذوذ في النسب التشغيلية.' : riskNotes.join(' • ')
+      });
+
+      const q3 = resolvePeriod({ type: 'quarter', year: '2026', quarter: 'Q3' });
+      const q4 = resolvePeriod({ type: 'quarter', year: '2026', quarter: 'Q4' });
+      const qNotes = [];
+      if (q3.months.length > 0 && q3.months.length < 3) qNotes.push(`Q3-2026 يحتوي على ${q3.months.length} من 3 أشهر`);
+      if (q4.months.length > 0 && q4.months.length < 3) qNotes.push(`Q4-2026 يحتوي على ${q4.months.length} من 3 أشهر`);
+      results.push({
+        title: '4. تدقيق اكتمال الأرباع السنوية (Quarter Completeness)',
+        status: qNotes.length === 0 ? 'PASS' : 'WARN',
+        detail: qNotes.length === 0 ? 'جميع الأرباع المسجلة مكتملة (3 أشهر لكل ربع).' : `${qNotes.join(' | ')} — يُنصح باستخدام المتوسط الشهري العادل عند المقارنة.`
+      });
+
+      const hasAdmin = usersList.some(u => u.role === 'admin' && u.active && u.pinHash);
+      const chartOk = typeof Chart !== 'undefined';
+      const xlsxOk = typeof XLSX !== 'undefined';
+      results.push({
+        title: '5. فحص جاهزية المصادقة والتخزين والمكتبات (Auth & Storage Health)',
+        status: hasAdmin && chartOk && xlsxOk ? 'PASS' : 'WARN',
+        detail: `وضع التخزين: ${isLocalStorageAvailable ? 'localStorage متاح' : 'ذاكرة احتياطية (iframe/خاص)'} | حساب المدير النشط: ${hasAdmin ? 'سليم ومشفّر' : 'يحتاج إصلاح'} | Chart.js: ${chartOk?'جاهز':'غير محمّل'} | SheetJS: ${xlsxOk?'جاهز':'غير محمّل'}.`
+      });
+
+      let pass = 0, warn = 0, fail = 0;
+      const box = document.getElementById('diagnosticsResultsContainer');
+      box.innerHTML = results.map(r => {
+        if (r.status === 'PASS') pass++; else if (r.status === 'WARN') warn++; else fail++;
+        const st = {
+          PASS: { bg: 'bg-emerald-50 border-emerald-200', badge: 'bg-emerald-600 text-white', icon: 'fa-circle-check text-emerald-600' },
+          WARN: { bg: 'bg-amber-50 border-amber-200', badge: 'bg-amber-500 text-white', icon: 'fa-triangle-exclamation text-amber-600' },
+          FAIL: { bg: 'bg-rose-50 border-rose-200', badge: 'bg-rose-600 text-white', icon: 'fa-circle-xmark text-rose-600' }
+        }[r.status];
+        return `<div class="rounded-2xl p-4 border ${st.bg} flex items-start justify-between gap-4">
+          <div class="flex items-start gap-3">
+            <i class="fa-solid ${st.icon} text-xl mt-0.5"></i>
+            <div><h4 class="text-sm font-extrabold text-slate-800">${r.title}</h4><p class="text-xs text-slate-700 mt-1 leading-relaxed">${r.detail}</p></div>
+          </div>
+          <span class="px-3 py-1 rounded-xl text-xs font-extrabold shrink-0 ${st.badge}">${r.status}</span>
+        </div>`;
+      }).join('');
+
+      document.getElementById('diagPassCount').textContent = pass;
+      document.getElementById('diagWarnCount').textContent = warn;
+      document.getElementById('diagFailCount').textContent = fail;
+    }
+
+    // =========================================================================
+    // 13. TAB 6: EXCEL, JSON & GOOGLE DRIVE SYNC
+    // =========================================================================
+    function buildExcelWorkbook() {
+      const wb = XLSX.utils.book_new();
+      const months = getSortedMonths();
+
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(categories.map(c => ({ Code: c.code, Name: c.name, Group: c.group, Type: c.type }))), 'دليل الأكواد');
+
+      const revRows = [], expRows = [];
+      months.forEach(m => {
+        const md = financialData[m] || {};
+        categories.forEach(c => {
+          const v = md[c.code];
+          if (v && (v.bank > 0 || v.cash > 0)) {
+            const row = { Month: m, Group: c.group, Category_Code: c.code, Description: c.name, Bank_Amount: v.bank, Cash_Amount: v.cash, Total: v.bank + v.cash };
+            if (c.type === 'REV') revRows.push(row); else expRows.push(row);
+          }
+        });
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(revRows), 'الإيرادات');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(expRows), 'المصاريف');
+
+      const plRows = months.map(m => {
+        const x = computeMetrics({ type: 'month', month: m });
+        return { Month: m, Total_Rev: x.totalRev, Total_Exp: x.totalExp, Net_Profit: x.netProfit, Margin_Pct: Number(x.margin.toFixed(2)), Net_Cash: x.netCash, Net_Bank: x.netBank };
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(plRows), 'قائمة الدخل');
+
+      const qRows = ['Q1', 'Q2', 'Q3', 'Q4'].map(q => {
+        const x = computeMetrics({ type: 'quarter', year: '2026', quarter: q });
+        return { Quarter: `${q}-2026`, Months_Count: x.mCount, Total_Rev: x.totalRev, Total_Exp: x.totalExp, Net_Profit: x.netProfit, Avg_Monthly_Profit: Math.round(x.avgNet) };
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(qRows), 'مقارنة الأرباع');
+      return wb;
+    }
+
+    function exportToExcel() {
+      if (typeof XLSX === 'undefined') return showToast('مكتبة Excel غير متاحة حالياً', 'error');
+      try {
+        XLSX.writeFile(buildExcelWorkbook(), 'Hospital_Financial_ERP_v3.4.xlsx');
+        logAudit('تصدير Excel', 'تصدير التقرير المالي متعدد الأوراق (5 أوراق)');
+        showToast('تم تصدير ملف Excel بنجاح', 'success');
+      } catch (e) { showToast('تعذر تصدير ملف Excel', 'error'); }
+    }
+
+    function handleExcelImport(e) {
+      if (typeof XLSX === 'undefined') return showToast('مكتبة Excel غير متاحة حالياً', 'error');
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+          const targetSheets = ['Monthly_Revenue', 'Monthly_Expenses', 'الإيرادات', 'المصاريف'].filter(s => wb.SheetNames.includes(s));
+          if (!targetSheets.length) return showToast('الملف لا يحتوي على أوراق الإيرادات أو المصاريف المطلوبة', 'error');
+          const imp = {}; let cnt = 0;
+          targetSheets.forEach(s => {
+            XLSX.utils.sheet_to_json(wb.Sheets[s], { defval: '' }).forEach(r => {
+              const m = String(r.Month || r['الشهر'] || '').trim();
+              const c = normalizeCode(r.Category_Code || r.Code || r['الكود']);
+              const b = Number(r.Bank_Amount || r.Bank || r['مصرفي'] || 0) || 0;
+              const ca = Number(r.Cash_Amount || r.Cash || r['كاش'] || 0) || 0;
+              if (!m || !c) return;
+              if (!imp[m]) imp[m] = {};
+              if (!imp[m][c]) imp[m][c] = { bank: 0, cash: 0 };
+              imp[m][c].bank += b; imp[m][c].cash += ca; cnt++;
+            });
+          });
+          if (cnt > 0) {
+            Object.keys(imp).forEach(k => financialData[k] = imp[k]);
+            saveState(); logAudit('استيراد Excel', `استيراد (${cnt}) سجل من (${file.name})`);
+            refreshAllViews(); showToast(`تم استيراد (${cnt}) سجل مالي بنجاح`, 'success');
+          }
+        } catch (err) { showToast('خطأ في قراءة ملف Excel', 'error'); }
+        finally { e.target.value = ''; }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function downloadJsonBackup() {
+      const blob = new Blob([JSON.stringify({ categories, financialData, usersList, exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Hospital_ERP_Backup_v3.4.json'; a.click();
+      logAudit('نسخة احتياطية JSON', 'تنزيل نسخة احتياطية محلية');
+      showToast('تم تنزيل النسخة الاحتياطية', 'success');
+    }
+
+    function handleJsonRestore(e) {
+      const file = e.target.files[0]; if (!file) return;
+      const r = new FileReader();
+      r.onload = ev => {
+        try {
+          const d = JSON.parse(ev.target.result);
+          if (d.financialData && d.categories) {
+            financialData = d.financialData; categories = d.categories;
+            if (Array.isArray(d.usersList)) { usersList = d.usersList; ensureValidUsers(); }
+            saveState(); logAudit('استعادة JSON', `استعادة البيانات من (${file.name})`);
+            refreshAllViews(); showToast('تمت استعادة البيانات بنجاح', 'success');
+          }
+        } catch (err) { showToast('ملف JSON غير صالح', 'error'); }
+        finally { e.target.value = ''; }
+      };
+      r.readAsText(file);
+    }
+
+    function saveDriveCfg() {
+      driveCfg.clientId = document.getElementById('gClientId').value.trim();
+      driveCfg.folderId = document.getElementById('gFolderId').value.trim();
+      driveCfg.scriptUrl = document.getElementById('gScriptUrl').value.trim();
+      saveState();
+    }
+
+    function connectGoogleOAuth() {
+      if (!driveCfg.clientId) return showToast('أدخل Google Client ID أولاً', 'error');
+      if (typeof google === 'undefined' || !google.accounts?.oauth2) return showToast('مكتبة Google غير متاحة حالياً', 'error');
+      const client = google.accounts.oauth2.initTokenClient({
+        client_id: driveCfg.clientId, scope: 'https://www.googleapis.com/auth/drive.file',
+        callback: res => {
+          if (res?.access_token) {
+            googleAccessToken = res.access_token;
+            const b = document.getElementById('oauthBadge');
+            b.textContent = 'متصل'; b.className = 'px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-700 text-xs font-extrabold';
+            logAudit('ربط Google Drive', 'تم الاتصال عبر OAuth 2.0');
+            showToast('تم الاتصال بحساب Google Drive', 'success');
+          }
+        }
+      });
+      client.requestAccessToken({ prompt: 'consent' });
+    }
+
+    async function uploadDriveOAuth(type) {
+      if (!googleAccessToken) return showToast('اتصل بحساب Google أولاً', 'error');
+      const tag = new Date().toISOString().slice(0, 10);
+      let blob, name, mime;
+      if (type === 'excel') {
+        if (typeof XLSX === 'undefined') return showToast('مكتبة Excel غير متاحة', 'error');
+        blob = new Blob([XLSX.write(buildExcelWorkbook(), { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        name = `Hospital_Report_${tag}.xlsx`; mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      } else {
+        blob = new Blob([JSON.stringify({ categories, financialData, usersList }, null, 2)], { type: 'application/json' });
+        name = `Hospital_Backup_${tag}.json`; mime = 'application/json';
+      }
+      const meta = { name, mimeType: mime, ...(driveCfg.folderId ? { parents: [driveCfg.folderId] } : {}) };
+      const form = new FormData();
+      form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
+      form.append('file', blob);
+      try {
+        showToast('جاري الرفع إلى Drive...', 'info');
+        const r = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', { method: 'POST', headers: { Authorization: `Bearer ${googleAccessToken}` }, body: form });
+        if (!r.ok) throw new Error();
+        logAudit('رفع إلى Drive', `رفع الملف (${name})`);
+        showToast(`تم رفع (${name}) بنجاح`, 'success');
+      } catch (e) { showToast('فشل الرفع إلى Google Drive', 'error'); }
+    }
+
+    function copyAppsScript() {
+      const ta = document.createElement('textarea');
+      ta.value = document.getElementById('appsScriptBox').textContent;
+      document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+      showToast('تم نسخ كود Apps Script', 'success');
+    }
+
+    async function uploadViaAppsScript(type) {
+      if (!driveCfg.scriptUrl) return showToast('أدخل رابط Web App URL أولاً', 'error');
+      const tag = new Date().toISOString().slice(0, 10);
+      let base64, fileName, mimeType;
+      if (type === 'excel') {
+        if (typeof XLSX === 'undefined') return showToast('مكتبة Excel غير متاحة', 'error');
+        base64 = XLSX.write(buildExcelWorkbook(), { bookType: 'xlsx', type: 'base64' });
+        fileName = `Hospital_Report_${tag}.xlsx`; mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      } else {
+        base64 = btoa(unescape(encodeURIComponent(JSON.stringify({ categories, financialData, usersList }))));
+        fileName = `Hospital_Backup_${tag}.json`; mimeType = 'application/json';
+      }
+      try {
+        showToast('جاري الإرسال عبر Apps Script...', 'info');
+        await fetch(driveCfg.scriptUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ base64, fileName, mimeType }) });
+        logAudit('رفع عبر Apps Script', `إرسال (${fileName})`);
+        showToast(`تم إرسال (${fileName}) بنجاح`, 'success');
+      } catch (e) { showToast('فشل الاتصال بالسكربت', 'error'); }
+    }
+
+    // =========================================================================
+    // 14. TAB 7: USERS & AUDIT LOG
+    // =========================================================================
+    function renderUsersTable() {
+      document.getElementById('usersTableBody').innerHTML = usersList.map(u => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-4 font-bold text-slate-800">${u.name}</td>
+          <td class="py-3 px-4">
+            ${u.isDefault
+              ? `<span class="px-2 py-0.5 rounded bg-sky-50 text-sky-700 text-xs font-bold">${ROLE_LABELS[u.role]}</span>`
+              : `<select onchange="changeUserRole('${u.id}', this.value)" class="bg-slate-50 border rounded-lg px-2 py-1 text-xs font-bold text-slate-700">
+                  <option value="admin" ${u.role==='admin'?'selected':''}>مدير نظام</option>
+                  <option value="accountant" ${u.role==='accountant'?'selected':''}>محاسب</option>
+                  <option value="entry" ${u.role==='entry'?'selected':''}>مدخل بيانات</option>
+                  <option value="viewer" ${u.role==='viewer'?'selected':''}>مطلع فقط</option>
+                </select>`}
+          </td>
+          <td class="py-3 px-4"><span class="px-2 py-0.5 rounded text-xs font-bold ${u.active?'bg-emerald-50 text-emerald-700':'bg-rose-50 text-rose-700'}">${u.active?'نشط':'موقوف'}</span></td>
+          <td class="py-3 px-4 text-center space-x-1 space-x-reverse">
+            <button type="button" onclick="changeUserPin('${u.id}')" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold">تغيير PIN</button>
+            ${!u.isDefault ? `<button type="button" onclick="toggleUserActive('${u.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">${u.active?'إيقاف':'تفعيل'}</button><button type="button" onclick="deleteUser('${u.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">حذف</button>` : ''}
+          </td>
+        </tr>`).join('');
+    }
+
+    function addNewUser() {
+      const name = document.getElementById('newUName').value.trim();
+      const pin = normalizeDigits(document.getElementById('newUPin').value);
+      const role = document.getElementById('newURole').value;
+      if (!name || pin.length < 3) return showToast('أدخل الاسم ورقم سري (3 خانات فأكثر)', 'error');
+      usersList.push({ id: 'u_' + Date.now(), name, pinHash: hashPin(pin), role, active: true, isDefault: false });
+      saveState(); logAudit('إضافة مستخدم', `إضافة (${name}) بصلاحية (${ROLE_LABELS[role]})`);
+      document.getElementById('newUName').value = ''; document.getElementById('newUPin').value = '';
+      renderUsersTable(); showToast('تمت إضافة المستخدم', 'success');
+    }
+
+    function changeUserRole(uid, newRole) {
+      const u = usersList.find(x => x.id === uid); if (!u || u.isDefault) return;
+      u.role = newRole; saveState();
+      logAudit('تعديل صلاحية', `تغيير صلاحية (${u.name}) إلى (${ROLE_LABELS[newRole]})`);
+      showToast('تم تحديث الصلاحية', 'success');
+    }
+
+    function changeUserPin(uid) {
+      const u = usersList.find(x => x.id === uid); if (!u) return;
+      showInputModal('تغيير الرقم السري', `أدخل الرقم السري الجديد للمستخدم (${u.name}):`, 'مثال: 4567', newPin => {
+        const clean = normalizeDigits(newPin);
+        if (clean.length < 3) return showToast('الرقم السري قصير جداً', 'error');
+        u.pinHash = hashPin(clean); saveState();
+        logAudit('تغيير PIN', `تحديث الرقم السري للمستخدم (${u.name})`);
+        showToast('تم تحديث الرقم السري بنجاح', 'success');
+      });
+    }
+
+    function toggleUserActive(uid) {
+      const u = usersList.find(x => x.id === uid); if (!u || u.isDefault) return;
+      u.active = !u.active; saveState();
+      logAudit('تعديل حالة مستخدم', `${u.active?'تفعيل':'إيقاف'} حساب (${u.name})`);
+      renderUsersTable();
+    }
+
+    function deleteUser(uid) {
+      const idx = usersList.findIndex(x => x.id === uid); if (idx === -1 || usersList[idx].isDefault) return;
+      const u = usersList[idx];
+      showConfirm('حذف مستخدم', `هل تريد حذف حساب (${u.name})؟`, () => {
+        usersList.splice(idx, 1); saveState();
+        logAudit('حذف مستخدم', `حذف حساب (${u.name})`);
+        renderUsersTable();
+      });
+    }
+
+    function renderAuditLog() {
+      const q = (document.getElementById('auditFilterInput')?.value || '').trim().toLowerCase();
+      const rows = auditLogs.filter(x => !q || x.user.toLowerCase().includes(q) || x.action.toLowerCase().includes(q) || x.details.toLowerCase().includes(q));
+      document.getElementById('auditBody').innerHTML = rows.length
+        ? rows.map(r => `<tr class="hover:bg-slate-50"><td class="py-2 px-4 font-mono text-slate-500">${r.time}</td><td class="py-2 px-4 font-bold">${r.user}</td><td class="py-2 px-4 text-slate-500">${r.role}</td><td class="py-2 px-4"><span class="px-2 py-0.5 rounded bg-teal-50 text-teal-800 font-bold">${r.action}</span></td><td class="py-2 px-4 text-slate-600">${r.details}</td></tr>`).join('')
+        : `<tr><td colspan="5" class="py-4 text-center text-slate-400">لا توجد سجلات</td></tr>`;
+    }
+
+    function exportAuditCsv() {
+      const csv = '\uFEFFالوقت,المستخدم,الصلاحية,العملية,التفاصيل\n' + auditLogs.map(r => `"${r.time}","${r.user}","${r.role}","${r.action}","${r.details}"`).join('\n');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })); a.download = 'Hospital_Audit_Log.csv'; a.click();
+    }
+
+    function promptResetDefaults() {
+      showConfirm('إعادة ضبط البيانات', 'سيتم استعادة بيانات سبتمبر - نوفمبر 2026 الافتراضية. هل أنت متأكد؟', () => {
+        categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+        financialData = JSON.parse(JSON.stringify(DEFAULT_FINANCIAL_DATA));
+        saveState(); logAudit('إعادة ضبط', 'استعادة البيانات الافتراضية');
+        refreshAllViews(); showToast('تمت استعادة البيانات الافتراضية', 'success');
+      });
+    }
+
+    // =========================================================================
+    // 15. NAVIGATION & INITIALIZATION
+    // =========================================================================
+    function switchTab(t) {
+      ['dashboard', 'pnl', 'compare', 'entry', 'diagnostics', 'sync', 'users'].forEach(x => {
+        document.getElementById(`view-${x}`)?.classList.toggle('hidden', x !== t);
+        document.getElementById(`tab-${x}`)?.classList.toggle('active', x === t);
+      });
+      try {
+        if (t === 'dashboard') renderDashboard();
+        if (t === 'pnl') renderPnL();
+        if (t === 'compare') renderComparison();
+        if (t === 'entry') { renderEntryForm(); renderMasterCats(); }
+        if (t === 'diagnostics') runFullDiagnostics();
+        if (t === 'users') { renderUsersTable(); renderAuditLog(); }
+      } catch (e) { console.error('Tab switch error:', e); }
+    }
+
+    function populateDropdowns() {
+      const months = getSortedMonths();
+      ['globalMonthSelect', 'compMonthA', 'compMonthB', 'entryMonthSelect'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const prev = el.value;
+        el.innerHTML = months.map(m => `<option value="${m}">${fmtMonthAr(m)}</option>`).join('');
+        el.value = prev && months.includes(prev) ? prev : (months[months.length - 1] || '');
+      });
+      if (months.length >= 2) {
+        const mA = document.getElementById('compMonthA');
+        const mB = document.getElementById('compMonthB');
+        if (mA) mA.value = months[months.length - 2];
+        if (mB) mB.value = months[months.length - 1];
+      }
+    }
+
+    function refreshAllViews() {
+      populateDropdowns();
+      renderCustomizerUI();
+      const cid = document.getElementById('gClientId');
+      const fid = document.getElementById('gFolderId');
+      const surl = document.getElementById('gScriptUrl');
+      if (cid) cid.value = driveCfg.clientId || '';
+      if (fid) fid.value = driveCfg.folderId || '';
+      if (surl) surl.value = driveCfg.scriptUrl || '';
+
+      renderDashboard();
+      renderPnL();
+      renderComparison();
+      renderEntryForm();
+      renderMasterCats();
+      runFullDiagnostics();
+      renderUsersTable();
+      renderAuditLog();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      populateLoginUsers();
+      const pinInp = document.getElementById('loginPinInput');
+      if (pinInp) {
+        pinInp.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter') {
+            ev.preventDefault();
+            attemptLogin();
+          }
+        });
+      }
+    });
+  </script>
+
+  <!-- PWA Service Worker & Install Button -->
+<script>
+  // تسجيل Service Worker للعمل بدون إنترنت وتفعيل التثبيت
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js')
+        .then((reg) => console.log('PWA Service Worker registered:', reg.scope))
+        .catch((err) => console.warn('PWA Service Worker registration failed:', err));
+    });
+  }
+
+  // إظهار زر تثبيت عائم تلقائياً على أندرويد وويندوز عند الجاهزية
+  let deferredInstallPrompt = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+
+    if (document.getElementById('pwaInstallBtn')) return;
+    const btn = document.createElement('button');
+    btn.id = 'pwaInstallBtn';
+    btn.textContent = '📲 تثبيت التطبيق على الجهاز';
+    btn.style.cssText = [
+      'position:fixed', 'bottom:18px', 'left:18px', 'z-index:9999',
+      'background:#0f766e', 'color:#fff', 'border:none', 'border-radius:12px',
+      'padding:10px 16px', 'font-family:inherit', 'font-size:14px', 'font-weight:700',
+      'cursor:pointer', 'box-shadow:0 8px 20px rgba(15,118,110,0.35)'
+    ].join(';');
+
+    btn.addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      if (outcome === 'accepted') btn.remove();
+      deferredInstallPrompt = null;
+    });
+
+    document.body.appendChild(btn);
+  });
+
+  window.addEventListener('appinstalled', () => {
+    const btn = document.getElementById('pwaInstallBtn');
+    if (btn) btn.remove();
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#0f766e"/>
+  <rect x="44" y="44" width="424" height="424" rx="64" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="6"/>
+  <!-- Medical Cross -->
+  <rect x="166" y="108" width="52" height="156" rx="10" fill="#ffffff"/>
+  <rect x="114" y="160" width="156" height="52" rx="10" fill="#ffffff"/>
+  <!-- Financial Bars -->
+  <rect x="230" y="308" width="42" height="82" rx="8" fill="#ccfbf1"/>
+  <rect x="292" y="258" width="42" height="132" rx="8" fill="#ccfbf1"/>
+  <rect x="354" y="200" width="42" height="190" rx="8" fill="#fbbf24"/>
+  <!-- Baseline -->
+  <rect x="108" y="404" width="296" height="14" rx="7" fill="#ffffff" fill-opacity="0.72"/>
+</svg>
